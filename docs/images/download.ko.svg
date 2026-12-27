@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="76" viewBox="0 0 330 76" role="img" aria-label="Windows용 다운로드">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3dffa8"/><stop offset="1" stop-color="#1fd98a"/></linearGradient>
+  </defs>
+  <rect x="2" y="2" width="326" height="72" rx="18" fill="url(#g)"/>
+  <g fill="none" stroke="#06110c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 52v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4"/>
+    <g><path d="M40 16v28M30 35l10 10 10-10"/><animateTransform attributeName="transform" type="translate" values="0 -3;0 3;0 -3" dur="1.8s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1" keyTimes="0;.5;1"/></g>
+  </g>
+  <g fill="#06110c" font-family="'Segoe UI','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',Helvetica,Arial,sans-serif">
+    <text x="74" y="36" font-size="20" font-weight="700">Windows용 다운로드</text>
+    <text x="74" y="57" font-size="14" font-weight="500" fill-opacity=".78">무료 · 64비트 Windows 10, 11</text>
+  </g>
+</svg>

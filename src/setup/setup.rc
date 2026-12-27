@@ -1,0 +1,30 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include "../version.h"
+1 ICON "../app.ico"
+100 RCDATA "../obj/payload.exe"
+1 RT_MANIFEST "../app.manifest"
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION APP_VERSION_NUMS
+ PRODUCTVERSION APP_VERSION_NUMS
+BEGIN
+  BLOCK "StringFileInfo" BEGIN
+  BLOCK "041204B0" BEGIN
+    VALUE "FileDescription", "마우스닥터 설치"
+    VALUE "CompanyName", "Edenova Games"
+    VALUE "LegalCopyright", "© 2026 Edenova Games"
+    VALUE "ProductName", "마우스닥터 (MouseDoctor)"
+    VALUE "FileVersion", APP_VERSION
+    VALUE "ProductVersion", APP_VERSION
+  END
+  BLOCK "040904B0" BEGIN
+    VALUE "FileDescription", "MouseDoctor Setup"
+    VALUE "CompanyName", "Edenova Games"
+    VALUE "LegalCopyright", "© 2026 Edenova Games"
+    VALUE "ProductName", "MouseDoctor"
+    VALUE "FileVersion", APP_VERSION
+    VALUE "ProductVersion", APP_VERSION
+  END
+  END
+  BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x412, 1200, 0x409, 1200 END
+END

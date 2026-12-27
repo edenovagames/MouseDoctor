@@ -1,0 +1,11 @@
+# 빌드 결과
+*.exe
+obj/
+dist/
+__pycache__/
+
+# 아이콘 시안
+design/
+
+# 개인의 휠 기록
+tests/data/real-*

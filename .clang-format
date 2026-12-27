@@ -1,0 +1,23 @@
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++17
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 120
+PointerAlignment: Left
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AlwaysBreakTemplateDeclarations: Yes
+AlignAfterOpenBracket: DontAlign
+ContinuationIndentWidth: 4
+AlignTrailingComments:
+  Kind: Never
+SpacesBeforeTrailingComments: 2
+BreakStringLiterals: false
+Cpp11BracedListStyle: true
+SeparateDefinitionBlocks: Always
+MaxEmptyLinesToKeep: 1
