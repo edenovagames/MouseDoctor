@@ -419,12 +419,12 @@ try:
         for y, want in (
             (267, "https://edenovagames.com/"),
             (329, "https://discord.gg/y9m83Y4SRe"),
-            (391, "mailto:edenovagames@gmail.com"),
+            (391, "mailto:support@edenovagames.com"),
         ):
             click(h, 400, y)
             check("링크", reg("LastLink") == want, reg("LastLink"))
         click(h, 805, 391)
-        check("메일 복사", reg("LastLink") == "copy:edenovagames@gmail.com")
+        check("메일 복사", reg("LastLink") == "copy:support@edenovagames.com")
         shot(h, "about-copied.png")
         # 5. 키보드
         cmd(h, 121)

@@ -164,6 +164,6 @@ Copyright (C) 2026 Edenova Games. 코드는 [GNU GPL 3.0](LICENSE)으로 공개�
 
 <a href="https://github.com/EdenovaGames/MouseDoctor/releases/latest/download/MouseDoctor-Setup.exe"><img src="docs/images/download.ko.svg" width="330" alt="Windows용 마우스닥터 다운로드"></a>
 
-[업데이트 내역](CHANGELOG.ko.md) · [홈페이지](https://edenovagames.com/) · [Discord](https://discord.gg/y9m83Y4SRe) · edenovagames@gmail.com
+[업데이트 내역](CHANGELOG.ko.md) · [홈페이지](https://edenovagames.com/) · [Discord](https://discord.gg/y9m83Y4SRe) · support@edenovagames.com
 
 </div>

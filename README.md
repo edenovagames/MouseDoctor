@@ -164,6 +164,6 @@ The program includes the Microsoft C++ Standard Library, Copyright (c) Microsoft
 
 <a href="https://github.com/EdenovaGames/MouseDoctor/releases/latest/download/MouseDoctor-Setup.exe"><img src="docs/images/download.en.svg" width="330" alt="Download MouseDoctor for Windows"></a>
 
-[Changelog](CHANGELOG.md) · [Website](https://edenovagames.com/) · [Discord](https://discord.gg/y9m83Y4SRe) · edenovagames@gmail.com
+[Changelog](CHANGELOG.md) · [Website](https://edenovagames.com/) · [Discord](https://discord.gg/y9m83Y4SRe) · support@edenovagames.com
 
 </div>

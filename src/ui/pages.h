@@ -396,7 +396,7 @@ static void pageAbout() {
 
     const L l[] = {{ID_SITE, L"\uE774", L"홈페이지", L"edenovagames.com", L"\uE8A7"},
         {ID_DISCORD, L"\uE8F2", L"Discord", L"커뮤니티 참여하기", L"\uE8A7"},
-        {ID_MAIL, L"\uE715", L"이메일", L"edenovagames@gmail.com", nullptr},
+        {ID_MAIL, L"\uE715", L"이메일", L"support@edenovagames.com", nullptr},
         {ID_CHANGES, L"\uE81C", L"업데이트 내역", L"버전별로 달라진 점", L"\uE76C"},
         {ID_LICENSE, L"\uE8A5", L"오픈소스 라이선스", L"GPL 3.0 · MIT · Apache 2.0", L"\uE76C"}};
     for (int i = 0; i < 5; ++i) {

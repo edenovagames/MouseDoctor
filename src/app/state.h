@@ -10,7 +10,7 @@ static const wchar_t* kClass = L"MouseDoctorMain";
 #define kVersion L"" APP_VERSION
 #define kName L"마우스닥터"
 static const wchar_t *kSite = L"https://edenovagames.com/", *kDiscord = L"https://discord.gg/y9m83Y4SRe",
-                     *kMail = L"edenovagames@gmail.com";
+                     *kMail = L"support@edenovagames.com";
 
 enum {
     WM_TRAY = WM_APP + 1,
