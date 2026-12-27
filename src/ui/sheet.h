@@ -91,6 +91,10 @@ static void loadSheet(int which) {
                  L"앱 이름과 아이콘은 여기에 들어가지 않습니다.", L"소스 코드: github.com/EdenovaGames/MouseDoctor"})
             g_paras.push_back({s, 13.5f, 400, 0, 6, 0, false, false, 0});
         addText(1, 13);
+        g_paras.push_back({L"WheelScrollFixer", 17, 700, 0, 40, 0, false, false, 0});
+        g_paras.push_back({L"휠 튐을 가려내는 방식을 가져와 고쳐 썼습니다. github.com/MeteAvci/WheelScrollFixer", 13.5f, 400, 0, 6, 0,
+            false, false, 0});
+        addText(1, 14);
         g_paras.push_back({L"Microsoft C++ Standard Library", 17, 700, 0, 40, 0, false, false, 0});
         addText(1, 10);
     } else

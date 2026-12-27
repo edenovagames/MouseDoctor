@@ -22,8 +22,7 @@ enum {
     WM_EMIT,
     WM_EMITBTN,
     WM_TESTBTN,
-    WM_TESTMOVE,
-    WM_TURNED
+    WM_TESTMOVE
 };
 
 enum {
@@ -33,8 +32,7 @@ enum {
     TIMER_SAVE,
     TIMER_CLICK,
     TIMER_FX,
-    TIMER_COPIED,
-    TIMER_TURN
+    TIMER_COPIED
 };
 
 // 단추와 메뉴의 번호. 0 으로 끝나는 이름은 이어지는 여러 번호의 첫 번째다
@@ -44,8 +42,6 @@ enum {
     ID_TOGGLE = 100, ID_WEAK, ID_NORMAL, ID_STRONG, ID_AUTORUN, ID_LOG, ID_OPEN, ID_EXIT /* 설치 프로그램도 107 로 보낸다 */,
     // 사용 안내
     ID_GUIDE, ID_PREV, ID_NEXT,
-    // 휠 튐 보정 방식: + 0 자동 1 직접 전환. ID_TRIG: 방향 전환 키
-    ID_MODE0 = 112, ID_TRIG = 114,
     // 왼쪽 메뉴: + 화면 번호(g_page)
     ID_TAB0 = 120,
     // 켜고 끄는 설정
@@ -76,8 +72,6 @@ enum {
     ID_ROLE0 = 200,
     // 언어 메뉴. ID_LANG0: 시스템, + 1 부터 kLangs 의 순서
     ID_LANG = 260, ID_LANG0,
-    // 방향 전환 키 메뉴: + 0 키보드 키 1 뒤로 2 앞으로
-    ID_TRIG0 = 290,
     // 막대
     SL_SENS = 300, SL_ACCEL, SL_CLICKMS, SL_STILLPX
 };
@@ -100,20 +94,10 @@ struct Settings {
     int clickMs = 50;
     ScrollRule scroll;
     PointerRule ptr;
-    // 휠 방향을 직접 바꾸는 방식. trig: 0 키보드 키 1 뒤로 버튼 2 앞으로 버튼, key: 가상 키 | MOD_* << 8. 처음 키는 왼손으로
-    // 보지 않고 찾기 쉽고 원래 기능(도움말)을 거의 쓰지 않는 F1 이다. Caps Lock 은 모든 키를 엿보는 훅 없이는 대문자 전환을
-    // 막을 수 없어 쓰지 않는다
-    bool manual = false;
-    int trig = 0, key = VK_F1;
     int map[BTN_COUNT] = {};  // 버튼 역할: 0 그대로, 1~5 왼쪽/오른쪽/가운데/뒤로/앞으로, 6 사용 안 함
 };
 
 static Settings g_settings;
-// 직접 전환을 잠시 쉬는 까닭 (UI 스레드)
-enum { PAUSE_DIAG = 1, PAUSE_KEY = 2 };
-static int g_pause = 0;
-static std::atomic<int> g_lockDir{-1};  // 직접 전환의 지금 방향
-static std::atomic<bool> g_keyOk{true};  // 고른 키를 쓸 수 있음
 static int g_theme = 0;  // 0 시스템 1 라이트 2 다크
 static std::atomic<unsigned> g_clickFixed[BTN_COUNT], g_clickBroken[BTN_COUNT], g_presses[BTN_COUNT];
 static std::atomic<int> g_lastGap[BTN_COUNT];
@@ -135,21 +119,20 @@ static double nowMs() {
 }
 
 // ---------- 최근 신호 기록 (훅 스레드가 쓰고 UI 스레드가 읽는다) ----------
-// in: 마우스 신호(±1), out: 실제로 내보낸 칸 수, fine: 한 칸보다 잘게 온 신호인지, size: 살짝만 이어 간 칸의 크기
+// in: 마우스 신호(±1), out: 실제로 내보낸 칸 수, fine: 한 칸보다 잘게 온 신호인지
 struct Ev {
     double t;
     int in, out;
     bool fine;
-    float size;
 };
 
 static const unsigned kRing = 2048;
 static Ev g_ring[kRing];
 static std::atomic<unsigned> g_head{0};
 
-static void record(double t, int in, int out, bool fine = false, double size = 1) {
+static void record(double t, int in, int out, bool fine = false) {
     unsigned h = g_head.load(std::memory_order_relaxed);
-    g_ring[h % kRing] = {t, in, out, fine, (float)size};
+    g_ring[h % kRing] = {t, in, out, fine};
     g_head.store(h + 1, std::memory_order_release);
 }
 

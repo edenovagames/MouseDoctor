@@ -52,16 +52,16 @@ struct WheelTest {
 
     bool done() const { return (int)v.size() >= kTicks; }
 
-    // 이 기준으로 보정했다면 반대로 새어 나갔을 양(칸)
-    double leaks(const TurnRule& r) const {
+    // 이 기준으로 보정했다면 반대로 새어 나갔을 칸 수
+    int leaks(const TurnRule& r) const {
         WheelFilter f;
         f.rule = r;
-        double n = 0;
+        int n = 0;
         if (v.empty()) return 0;
         f.onTick(v[0].t - 5000, want);
         for (auto& k : v) {
-            FilterAction a = f.onTick(k.t, k.s);
-            if ((a.pass ? k.s : a.inject) == -want) n += a.share;
+            const bool out = f.onTick(k.t, k.s);
+            n += out && k.s != want;
         }
         return n;
     }
@@ -80,7 +80,7 @@ struct WheelAdvice {
 // 3칸 넘게 새고 '강'이면 크게 줄 때만 쓴다. 아니면 '보통'.
 static WheelAdvice wheelAdvice(const WheelTest* test, int n) {
     WheelAdvice a;
-    double normal = 0, strong = 0;
+    int normal = 0, strong = 0;
     TurnRule r1 = TurnRule::of(1), r2 = TurnRule::of(2);
     for (int i = 0; i < n; ++i) {
         a.ticks += (int)test[i].v.size();

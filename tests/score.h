@@ -1,6 +1,8 @@
 // 보정 결과를 새 마우스와 견주는 채점. 정답 방향대로 한 칸에 1씩 움직이는 것이 만점이다
 #pragma once
 #include "../src/core/filter.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -104,14 +106,12 @@ struct Judge {
     }
 };
 
-static double amt(const FilterAction& a, int s) { return (a.pass ? s : a.inject) * a.share; }
-
 struct Raw {
-    FilterAction onTick(double, int) { return {true, 0, 1}; }
+    bool onTick(double, int) { return true; }
 };
 
 template <class F>
 static void feed(F& f, Judge& j, double t, double gap, int s, int tr) {
     j.in(t, gap, s, tr);
-    j.tick(t, s, amt(f.onTick(t, s), s));
+    j.tick(t, s, f.onTick(t, s) ? s : 0);
 }

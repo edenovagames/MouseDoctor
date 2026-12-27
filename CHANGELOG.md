@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (2026-12-28)
+- False wheel signals are now told apart the way the open-source project WheelScrollFixer does it. Fewer jumps get through, most of all with the High strength.
+- The three strengths now differ clearly. Low changes direction much faster. High lets the fewest jumps through, but changes direction later.
+- The Manual wheel fix is gone, because its key clashed with shortcuts in other programs. If you used it, the wheel is now fixed automatically with the strength you chose.
+
 ## 1.2.0 (2026-12-28)
 - Changing direction no longer pushes the page the old way first. The first reverse signal is ignored, and scrolling follows the new direction from the second notch.
 - The "Keep moving when a reverse signal arrives" setting is gone, because it caused that push.

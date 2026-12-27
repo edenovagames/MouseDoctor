@@ -30,8 +30,7 @@ MouseDoctor fixes them in software, for free.
 
 | What happens | What fixes it | At first |
 |:--|:--|:-:|
-| 🔃 You scroll down and the page **jumps up** | **Wheel jump fix** filters out the false signals | On |
-| ↕️ The wheel is **so worn that it still jumps** | **Manual** wheel fix: the direction changes only when you press a key | Off |
+| 🔃 You scroll down and the page **jumps up** | **Wheel jump fix** filters out the false signals, in three strengths | On |
 | 🖱️ One click **counts as two** | **Double-click fix**, with an automatic or manual limit (0.006–0.120 s) | On |
 | ✋ Dragged items **drop midway** | **Dropped drag fix** bridges short breaks | Off |
 | 🎯 The pointer **shakes or leaps** | **Pointer shake fix** | Off |
@@ -46,13 +45,15 @@ MouseDoctor fixes them in software, for free.
 
 **Red** marks the false signals your mouse sends. **Green** is the scrolling you actually get. Both are drawn live while you scroll.
 
-## Still jumping? Take over the direction
+There are three strengths. Start with **Normal**, and switch to **High** if the wheel still jumps.
 
-<div align="center">
-<img src="docs/images/manual.en.gif" width="800" alt="Manual wheel fix. The wheel keeps sending false signals, but the page only turns around when F1 is pressed">
-</div>
+| Strength | Jumps stopped | Change of direction | Good for |
+|:--|:-:|:-:|:--|
+| Low | about 50% | 0.08 s | A wheel that jumps now and then, if you change direction a lot |
+| **Normal** (at first) | about 80% | 0.15 s | Most jumping wheels |
+| High | about 95% | 0.25 s | A badly worn wheel that jumps often |
 
-Choose **Manual** on the Wheel jump fix page. However badly the wheel jumps, the page keeps going one way until you press <kbd>F1</kbd>. An arrow by the pointer shows the new direction for a moment. You can pick another key or a side button instead.
+<sub>Measured on 2,760 notches from one worn wheel. Your mouse may differ.</sub>
 
 ## Not sure what's wrong? Run the diagnosis
 
@@ -90,10 +91,10 @@ flowchart LR
     B -- Yes --> C[Passes at once]
     B -- No --> D{Does it keep<br>coming?}
     D -- No --> E[False signal<br>The page does not jump back]
-    D -- Yes --> F[Real change of direction<br>Follows from the 2nd notch]
+    D -- Yes --> F[Real change of direction<br>Follows the new way]
 ```
 
-One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and follows the new direction as soon as a second one arrives. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
+One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and usually follows the new direction from the second one. During fast scrolling it checks a little longer. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
 
 ## Good to know
 
@@ -101,7 +102,7 @@ One reversed signal could be a fault, or you changing your mind. MouseDoctor ign
 <summary><b>Is my data sent anywhere?</b></summary>
 <br>
 
-No. MouseDoctor has no network code. It keeps your settings, the fix counts and the timing of recent quick clicks, on your PC. Wheel movements are not stored, unless you save a diagnostic log yourself. The direction key is registered with Windows as a shortcut, so MouseDoctor does not see your other keys. The website and Discord links open in your browser.
+No. MouseDoctor has no network code. It keeps your settings, the fix counts and the timing of recent quick clicks, on your PC. Wheel movements are not stored, unless you save a diagnostic log yourself. The website and Discord links open in your browser.
 
 </details>
 
@@ -110,8 +111,8 @@ No. MouseDoctor has no network code. It keeps your settings, the fix counts and 
 <br>
 
 - A button that sends no signal at all.
-- Very severe wheel faults may still show through. Try the Manual wheel fix, or clean the wheel.
-- If you reverse direction mid-scroll, the first notch is ignored on a wheel that jumps.
+- Very severe wheel faults may still show through. Set the strength to High, or clean the wheel.
+- If you reverse direction mid-scroll, the first notch is ignored. After a short pause, the first notch counts.
 - Games that read the mouse directly (Raw Input) may not be affected.
 - It does not work while a window running as administrator is active. This is a Windows security rule.
 
@@ -153,6 +154,8 @@ Code layout, tests and how to add a language are in [docs/DEVELOPMENT.md](docs/D
 Copyright (C) 2026 Edenova Games. The code is released under the [GNU GPL 3.0](LICENSE), without any warranty. You may use, change and share it. If you distribute a changed version, you must publish its source under the same license.
 
 The names "마우스닥터", "MouseDoctor" and "Edenova Games" and the app icon (`src/icon`, `src/app.ico`, `src/off.ico`, `docs/images/icon.png`, and the same logo drawn inside the app) are not covered. Please use a different name and icon for changed versions. Unmodified copies may keep them.
+
+The way of telling false wheel signals apart comes from [WheelScrollFixer](https://github.com/MeteAvci/WheelScrollFixer), with changes. Copyright (c) 2025 Me the Tech, [MIT License](src/licenses/wheelscrollfixer.txt).
 
 The program includes the Microsoft C++ Standard Library, Copyright (c) Microsoft Corporation, under the [Apache License 2.0 with LLVM Exceptions](src/licenses/microsoft-stl.txt).
 

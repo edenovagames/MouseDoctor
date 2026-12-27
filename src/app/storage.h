@@ -42,9 +42,6 @@ static void saveAll() {
     setDword(L"Sens", (DWORD)std::lround(c.scroll.sens * 100));
     setDword(L"Accel", (DWORD)(c.scroll.accel + 5));
     setDword(L"Whole", c.scroll.whole);
-    setDword(L"Manual", c.manual);
-    setDword(L"Trig", (DWORD)c.trig);
-    setDword(L"TrigKey", (DWORD)c.key);
     setDword(L"Click", c.click.on);
     setDword(L"ClickAuto", c.clickAuto);
     setDword(L"ClickMs", (DWORD)c.clickMs);
@@ -76,9 +73,6 @@ static void loadAll() {
     c.scroll.sens = in(L"Sens", 100, 25, 400) / 100.;
     c.scroll.accel = in(L"Accel", 5, 0, 10) - 5;
     c.scroll.whole = in(L"Whole", 0, 0, 1) != 0;
-    c.manual = in(L"Manual", 0, 0, 1) != 0;
-    c.key = in(L"TrigKey", VK_F1, 1, 0xFFF);
-    c.trig = in(L"Trig", 0, 0, 2);
     c.click.on = in(L"Click", 1, 0, 1) != 0;
     c.clickAuto = in(L"ClickAuto", 1, 0, 1) != 0;
     c.clickMs = in(L"ClickMs", 50, ClickFilter::kMinMs, ClickFilter::kMaxMs);
@@ -106,9 +100,9 @@ static void loadAll() {
     DWORD ver = getDword(L"AlgoVer", 1);
     if (ver < 2) setDword(L"Strength", 1);
     // 이전 알고리즘의 값 정리
-    if (ver < 3) {
-        setDword(L"AlgoVer", 3);
-        for (auto* n : {L"NoiseE4", L"CleanRun", L"ErrMid", L"ErrAfter", L"ErrStart"})
+    if (ver < 5) {
+        setDword(L"AlgoVer", 5);
+        for (auto* n : {L"NoiseE4", L"CleanRun", L"ErrMid", L"ErrAfter", L"ErrStart", L"Manual", L"Trig", L"TrigKey"})
             RegDeleteKeyValueW(HKEY_CURRENT_USER, regKey(), n);
     }
     g_strength = std::min<int>(2, getDword(L"Strength", 1));
@@ -153,7 +147,6 @@ static void applySettings() {
     }
     if (!g_hookWnd) return;
     auto* copy = new Settings(c);
-    copy->manual &= !g_pause;
     if (!PostMessageW(g_hookWnd, WM_SETTINGS, 0, (LPARAM)copy)) delete copy;
 }
 

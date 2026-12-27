@@ -21,7 +21,6 @@
 #include "app/storage.h"
 #include "app/hook.h"
 #include "app/tray.h"
-#include "app/turn.h"
 #include "app/window.h"
 
 // 이미 실행 중인 것이 있으면 이어받는다. false = 이 프로그램은 끝내야 한다

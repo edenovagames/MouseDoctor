@@ -215,92 +215,51 @@ int main() {
     blocked = 0;
     for (int i = 0; i < 40; ++i) blocked += !m.onMove(x += 8, i < 20 ? 5 : 260, 0);
     ok(blocked == 1 && m.spikes == 0, "진짜 빠른 이동은 첫 신호만 늦음");
-    // ---------- 직접 전환 ----------
+    // ---------- 휠 튐 보정 ----------
     {
-        WheelLock k;
-        double t = 1e6;
-        auto go = [&](double gap, int s) {
-            FilterAction a = k.onTick(t += gap, s);
-            return a.pass ? s * a.share : a.inject * a.share;
-        };
-        double sum = 0;
-        bool back = false, big = false;
-        for (int i = 0; i < 60; ++i) {
-            const double o = go(40, i % 10 == 5 || i % 20 == 6 ? 1 : -1);
-            sum += o;
-            back |= o > 0;
-            big |= o < -1.2501;
-        }
-        ok(!back && !big && std::abs(sum + 60) <= 1.01 && k.suppressed == 9,
-            "직접 전환: 튄 칸은 버리고, 간 거리는 나눠서 채움");
-        k.reset();
-        sum = 0;
-        go(900, -1);
-        for (int i = 0; i < 30; ++i) sum += std::abs(go(40, 1));
-        ok(!sum && go(40, -1) == -1 && k.suppressed == 9,
-            "직접 전환: 누르기 전에는 아무리 반대로 굴려도 움직이지 않고, 튐으로 세지 않음");
-        k.flip();
-        ok(go(40, 1) == 1 && go(40, 1) == 1 && go(40, -1) == 0 && go(5000, -1) == 0 && go(40, 1) == 1.25,
-            "직접 전환: 누르면 첫 칸부터 새 방향, 쉬었다 굴려도 그 방향 그대로");
-    }
-    // ---------- 휠 튐 보정 v7 ----------
-    {
-        auto out = [](const FilterAction& a, int s) { return (a.pass ? s : a.inject) * a.share; };
-        auto play = [&](WheelFilter& f, std::vector<std::pair<double, int>> v) {
-            static double t = 1e6;
-            t += 5000;
-            std::vector<double> o;
-            for (auto& k : v) {
-                t += k.first;
-                o.push_back(out(f.onTick(t, k.second), k.second));
-            }
+        // 간격과 방향을 차례로 넣고 통과한 칸을 +, -, 버린 칸을 . 로 적는다
+        auto play = [](int strength, std::vector<std::pair<double, int>> v, WheelFilter* keep = nullptr) {
+            WheelFilter f;
+            f.rule = TurnRule::of(strength);
+            double t = 1e6;
+            std::string o;
+            for (auto& k : v) o += !f.onTick(t += k.first, k.second) ? '.' : k.second > 0 ? '+' : '-';
+            if (keep) *keep = f;
             return o;
         };
         WheelFilter f;
-        auto o = play(f, {{900, -1}, {40, -1}, {40, -1}, {40, -1}, {250, 1}, {40, -1}, {40, -1}, {40, -1}, {40, -1},
-                             {40, -1}, {40, -1}});
-        double sum = 0;
-        bool back = false;
-        for (double x : o) {
-            sum += x;
-            back |= x > 0;
-        }
-        ok(!back && o[4] == 0 && std::abs(sum + 11) < .3 && *std::min_element(o.begin(), o.end()) >= -1.2501,
-            "v7: 한 칸 튐은 무시하고 가던 쪽으로 이어 가며, 모자란 만큼은 나눠서 돌려줌");
-        f.reset();
-        std::vector<std::pair<double, int>> v = {{900, -1}, {40, -1}, {40, -1}, {40, -1}};
-        for (int i = 0; i < 12; ++i) v.push_back({i ? 40. : 250., 1});
-        o = play(f, v);
-        sum = 0;
-        for (size_t i = 4; i < o.size(); ++i) sum += o[i];
-        ok(o[4] == 0 && o[5] == 1 && o[6] == 1.25 && std::abs(sum - 12) < .3 &&
-                *std::max_element(o.begin(), o.end()) <= 1.2501,
-            "v7: 전환은 첫 칸에서 밀리지 않고 둘째 칸부터 한 칸씩 따라가며, 끝까지 굴리면 간 거리가 같음");
-        f.reset();
-        o = play(f, {{900, -1}, {40, -1}, {40, -1}, {1500, 1}, {40, 1}, {1500, -1}, {40, 1}, {40, 1}});
-        ok(o[3] == 1 && o[4] == 1 && o[5] == -1 && o[6] > 0,
-            "v7: 쉬었다 굴리면 첫 칸부터 그 방향, 그것이 튐이었으면 바로 되돌림");
+        ok(play(1, {{900, -1}, {40, -1}, {40, -1}, {120, 1}, {60, -1}, {40, -1}}, &f) == "---.--" && f.suppressed == 1,
+            "휠: 한 칸 튐은 버리고 가던 쪽으로 이어 감");
+        ok(play(1, {{900, -1}, {40, -1}, {250, 1}, {60, 1}, {40, 1}, {40, 1}}, &f) == "--.+++" && !f.suppressed,
+            "휠: 진짜 전환은 둘째 칸부터 따라가고, 버린 첫 칸을 튐으로 세지 않음");
+        ok(play(2, {{900, -1}, {40, -1}, {250, 1}, {60, 1}, {40, 1}, {40, 1}}) == "--..++", "휠: '강'은 셋째 칸부터");
+        ok(play(1, {{900, -1}, {60, 1}, {20, 1}, {15, 1}, {4, 1}, {900, 1}}) == "-...++",
+            "휠: 아주 빠르게 이어지면 두 칸을 더 기다림");
+        ok(play(1, {{900, -1}, {110, 1}, {20, 1}, {20, 1}}) == "-..+", "휠: 빠르게 이어지면 한 칸을 더 기다림");
+        ok(play(1, {{900, -1}, {2, 1}, {2, 1}, {2, 1}, {2, 1}, {2, 1}, {2, -1}}, &f) == "-.....-" && f.suppressed == 5,
+            "휠: 0.05초 안의 반전은 몇 번이 이어져도 버림");
+        ok(play(0, {{900, -1}, {310, 1}}) == "-+" && play(1, {{900, -1}, {310, 1}}) == "-." &&
+                play(1, {{900, -1}, {810, 1}}) == "-+" && play(2, {{900, -1}, {810, 1}}) == "-+",
+            "휠: 쉬었다 굴리면 첫 칸부터 그 방향('약' 0.3초, 나머지 0.8초)");
+        // 튐이 없는 한 방향 스크롤은 빠르기와 상관없이 한 칸도 버리지 않는다
         std::mt19937 g(5);
         std::uniform_real_distribution<double> q;
-        // 아무 신호나 넣어도 값이 정상 범위이고, 한 칸에 나가는 양이 1.25칸을 넘지 않는다
-        // 신호가 온 쪽의 반대로는 어떤 때도 밀지 않는다
-        bool fine = true, push = false;
-        for (int c = 0; c < 11; ++c)
-            for (int st = 0; st < 3; ++st) {
-                WheelFilter z;
-                z.rule = TurnRule::of(st);
-                double t = 0;
-                for (int i = 0; i < 20000; ++i) {
-                    t += q(g) < .1 ? 900 * q(g) + 100 : q(g) < .1 ? 3 * q(g) : 120 * q(g);
-                    int s = q(g) < .5 ? 1 : -1;
-                    double x = out(z.onTick(t, s), s) * s;
-                    push |= x < 0;
-                    x = std::abs(x);
-                    fine &= std::isfinite(x) && x <= 1.2501 && (x == 0 || x >= .05);
-                }
+        bool all = true, stuck = false;
+        for (int st = 0; st < 3; ++st) {
+            WheelFilter z;
+            z.rule = TurnRule::of(st);
+            double t = 0;
+            for (int i = 0; i < 20000; ++i) all &= z.onTick(t += q(g) < .1 ? 2000 * q(g) : 100 * q(g), -1);
+            // 어떤 신호 뒤에도 한쪽으로 0.2초 넘게 굴리면 그쪽으로 움직인다
+            for (int c = 0; c < 2000; ++c) {
+                for (int i = 0; i < 20; ++i) z.onTick(t += 150 * q(g), q(g) < .5 ? 1 : -1);
+                bool moved = false;
+                for (int i = 0; i < 8; ++i) moved = z.onTick(t += 45, c % 2 ? 1 : -1);
+                stuck |= !moved;
             }
-        ok(fine, "v7: 어떤 신호에도 한 칸에 1.25칸을 넘지 않음");
-        ok(!push, "v7: 어떤 신호에도 가던 쪽으로 밀지 않음");
+        }
+        ok(all, "휠: 튀지 않는 스크롤은 한 칸도 버리지 않음");
+        ok(!stuck, "휠: 어떤 신호 뒤에도 새 방향으로 굴리면 따라감");
     }
     // ---------- 진단 ----------
     {
@@ -321,9 +280,9 @@ int main() {
         std::vector<int> runs;
         for (int i = 6; i < 148; i += 7)
             for (int k = 0; k < 3; ++k) runs.push_back(i + k);
-        WheelTest c[2] = {roll(-1, runs, 30), roll(1, runs, 30)};
+        WheelTest c[2] = {roll(-1, runs, 60), roll(1, runs, 60)};
         v = wheelAdvice(c, 2);
-        printf("  세 칸씩 튀는 휠: 보통이면 %.1f칸, 강이면 %.1f칸이 샘 -> 강도 %d\n",
+        printf("  세 칸씩 튀는 휠: 보통이면 %d칸, 강이면 %d칸이 샘 -> 강도 %d\n",
             c[0].leaks(TurnRule::of(1)) + c[1].leaks(TurnRule::of(1)), c[0].leaks(TurnRule::of(2)) + c[1].leaks(TurnRule::of(2)), v.strength);
         ok(v.strength == 2, "진단: 세 칸씩 튀면 강");
         WheelTest d(-1);

@@ -1,5 +1,5 @@
 """README 의 GIF 를 실제 앱을 움직여 다시 만든다. 화면에 뜨지 않도록 run_hidden.py 로 실행한다:
-python -I run_hidden.py -- python docs/make_gifs.py <en|ko> [demo wheel manual diagnosis tour]
+python -I run_hidden.py -- python docs/make_gifs.py <en|ko> [demo wheel diagnosis tour]
 실행 파일은 환경 변수 MM_EXE(처음 값 MouseDoctor.exe)로 정한다. Pillow 와 ffmpeg 가 필요하다. 언어 둘은 1초 간격으로 함께 돌려도 된다.
 마우스 신호는 모두 여기서 지어낸 것이다. demo 는 그 신호를 받은 앱이 실제로 내보낸 값으로 그린다."""
 
@@ -25,7 +25,7 @@ g.DeleteObject.argtypes = g.DeleteDC.argtypes = [ctypes.c_void_p]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 exe = os.path.join(root, os.environ.get("MM_EXE", "MouseDoctor.exe"))
 lang = sys.argv[1]
-want = sys.argv[2:] or ["demo", "wheel", "manual", "diagnosis", "tour"]
+want = sys.argv[2:] or ["demo", "wheel", "diagnosis", "tour"]
 FLAG = {"en": "--test2", "ko": "--test3"}[lang]
 NAME = "MouseDoctor-Test" + FLAG[6:]
 HK = winreg.HKEY_CURRENT_USER
@@ -83,33 +83,6 @@ def cursor(im, x, y, down):
     im.paste(s, (int(x) - 25, int(y) - 25), s)
 
 
-keycap = [0]  # 0 숨김, 1 그냥, 2 누름
-
-
-def draw_key(im):
-    on, k = keycap[0] == 2, 3
-    big = Image.new("RGB", (76 * k, 76 * k), im.getpixel((120, 545)))
-    d, y = ImageDraw.Draw(big), 8 * k if on else 0
-    edge, face = ((39, 245, 152), (24, 92, 62)) if on else ((86, 104, 96), (30, 40, 36))
-    d.rounded_rectangle((3, 11 * k, 76 * k - 4, 76 * k - 4), 14 * k, fill=(16, 22, 19), outline=edge, width=k)
-    d.rounded_rectangle((3, y + 3, 76 * k - 4, y + 62 * k), 14 * k, fill=face, outline=edge, width=2 * k)
-    font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 26 * k)
-    d.text((38 * k, y + 31 * k), "F1", font=font, fill="white", anchor="mm")
-    im.paste(big.resize((76, 76), Image.LANCZOS), (82, 482))
-
-
-def paste_turn(im):
-    """방향이 바뀔 때 앱이 포인터 옆에 띄우는 화살표"""
-    w = u.FindWindowW("MouseDoctorTurn", None)
-    if not w or not u.IsWindowVisible(w):
-        return
-    a = grab(w)
-    n = a.width
-    mask = Image.new("L", (n * 4, n * 4), 0)
-    ImageDraw.Draw(mask).ellipse((n * 0.2, n * 0.2, n * 3.8, n * 3.8), fill=255)
-    im.paste(a, (int(pos[0]) + 18, int(pos[1]) + 18), mask.resize((n, n), Image.LANCZOS))
-
-
 class Clip:
     """화면을 일정한 간격으로 찍는다. 앱은 마우스 포인터를 그리지 않으므로 누르는 곳에 직접 그린다"""
 
@@ -128,9 +101,6 @@ class Clip:
                 u.GetWindowRect(m, ctypes.byref(r))
                 u.ClientToScreen(main, ctypes.byref(q))
                 im.paste(grab(m), (r.left - q.x, r.top - q.y))
-            if keycap[0]:
-                draw_key(im)
-                paste_turn(im)
             if pos[2]:
                 cursor(im, pos[0], pos[1], pos[3])
             self.frames.append(im)
@@ -290,41 +260,6 @@ def diagnosis():
     time.sleep(2.6)
     c.save("diagnosis")
     stop()
-
-
-def manual():
-    """직접 전환. F1 을 누른 순간은 왼쪽 빈 곳의 키 그림으로, 포인터 옆에 뜨는 화살표는 앱이 띄운 창 그대로 보여 준다"""
-    # F1 은 한 앱만 쓸 수 있으므로 다른 언어를 찍는 중이면 끝나기를 기다린다
-    k32 = ctypes.WinDLL("kernel32")
-    k32.CreateMutexW.restype = ctypes.c_void_p
-    lock = ctypes.c_void_p(k32.CreateMutexW(None, False, "MouseDoctorGifKey"))
-    k32.WaitForSingleObject(lock, 90000)
-    start()
-    click(100, 97, 0.05)
-    c = Clip()
-    rnd = random.Random(12)
-    gap = lambda: rnd.uniform(0.05, 0.08)
-    time.sleep(0.3)
-    click(100, 169)
-    time.sleep(0.2)
-    click(773, 129)
-    move(600, 480, 0.4)
-    keycap[0] = 1
-    time.sleep(0.5)
-    for d in (0, 1, 0):
-        roll(noisy(22, d, 0.35, rnd), gap)
-        time.sleep(0.5)
-        keycap[0] = 2
-        u.PostMessageW(hook(), 0x312, 1, 0)
-        time.sleep(0.25)
-        keycap[0] = 1
-        time.sleep(0.65)
-    time.sleep(0.8)
-    c.save("manual")
-    keycap[0] = 0
-    assert reg("Manual") == 1 and reg("TurnShown") == 1, (reg("Manual"), reg("TurnShown"))
-    stop()
-    k32.ReleaseMutex(lock)
 
 
 def tour():
@@ -488,7 +423,7 @@ def draw_demo(rows):
 try:
     for w in want:
         pos[:] = [700.0, 500.0, True, False]
-        {"demo": demo, "wheel": wheel, "manual": manual, "diagnosis": diagnosis, "tour": tour}[w]()
+        {"demo": demo, "wheel": wheel, "diagnosis": diagnosis, "tour": tour}[w]()
 finally:
     if p and p.poll() is None:
         p.kill()

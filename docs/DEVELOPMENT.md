@@ -6,7 +6,7 @@ src/
   main.cpp        시작과 종료. app/ 과 ui/ 를 순서대로 포함해 한 번에 컴파일한다
   version.h       이름과 버전 번호
   core/           보정 판단. Windows 와 무관한 순수 계산이라 tests/ 에서 그대로 쓴다
-    filter.h        휠 튐 보정(자동, 직접 전환)
+    filter.h        휠 튐 보정(WheelScrollFixer 의 방식)
     mouse.h         클릭, 드래그, 포인터, 스크롤 양
     diagnose.h      마우스 진단의 재는 규칙과 설정 고르기
   app/            Windows 와 만나는 부분
@@ -14,7 +14,6 @@ src/
     storage.h       레지스트리, 저장 폴더, 자동 실행
     hook.h          마우스 신호를 받고 바꿔 내보내기
     tray.h          트레이 아이콘
-    turn.h          직접 전환의 방향 표시와 키 고르기
     window.h        설정 창과 명령
   ui/             화면 (Direct2D 로 직접 그린다)
     draw.h          색과 그리기 도구. 설치 프로그램도 함께 쓴다

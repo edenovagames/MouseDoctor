@@ -162,14 +162,6 @@ static void roleMenu(int b) {
     popup(ID_MAP0 + b, m);
 }
 
-// 방향 전환 키 고르기
-static void trigMenu() {
-    HMENU m = CreatePopupMenu();
-    for (int i = 0; i < 3; ++i)
-        AppendMenuW(m, MF_STRING | (g_settings.trig == i ? MF_CHECKED : 0), ID_TRIG0 + i, T(kTrig[i]));
-    popup(ID_TRIG, m);
-}
-
 // 언어 이름은 늘 그 언어로 적는다. 모르는 언어로 바뀌어도 되돌릴 수 있다
 static void langMenu() {
     HMENU m = CreatePopupMenu();
@@ -194,8 +186,8 @@ static void saveLog() {
     auto ev = recent(-1);
     double t0 = ev.empty() ? 0 : ev[0].t;
     fprintf(fp,
-        "# v7 manual=%d strength=%d fixed=%llu\nms,mouse,output\n",
-        g_settings.manual, g_strength.load(), g_fixed.load());
+        "# v8 strength=%d fixed=%llu\nms,mouse,output\n",
+        g_strength.load(), g_fixed.load());
     for (auto& e : ev) fprintf(fp, "%.1f,%d,%d\n", e.t - t0, e.in, e.out);
     fprintf(fp, "# clicks ms=%.0f drag=%d sens=%.2f accel=%d still=%d spike=%d\ngap_ms,second_press_ms\n",
         g_settings.click.ms, g_settings.click.drag, g_settings.scroll.sens, g_settings.scroll.accel,
@@ -237,19 +229,6 @@ static void command(int id) {
     case ID_NORMAL:
     case ID_STRONG:
         g_strength = id - ID_WEAK;
-        g_settings.manual = false;
-        applySettings();
-        break;
-    case ID_MODE0:
-    case ID_MODE0 + 1:
-        g_settings.manual = id != ID_MODE0;
-        applySettings();
-        break;
-    case ID_TRIG: trigMenu(); return;
-    case ID_TRIG0: setCatch(true); return;
-    case ID_TRIG0 + 1:
-    case ID_TRIG0 + 2:
-        g_settings.trig = id - ID_TRIG0;
         applySettings();
         break;
     case ID_AUTORUN: setAutorun(!autorunOn()); break;
@@ -375,10 +354,7 @@ static void trayMenu() {
     HMENU m = CreatePopupMenu(), s = CreatePopupMenu();
     const wchar_t* names[] = {L"약", L"보통", L"강"};
     for (int i = 0; i < 3; ++i)
-        AppendMenuW(
-            s, MF_STRING | (!g_settings.manual && i == g_strength ? MF_CHECKED : 0), ID_WEAK + i, T(names[i]));
-    AppendMenuW(s, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(s, MF_STRING | (g_settings.manual ? MF_CHECKED : 0), ID_MODE0 + 1, T(L"직접 전환"));
+        AppendMenuW(s, MF_STRING | (i == g_strength ? MF_CHECKED : 0), ID_WEAK + i, T(names[i]));
     AppendMenuW(m, MF_STRING, ID_OPEN, T(L"마우스닥터 열기"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (g_enabled ? MF_CHECKED : 0), ID_TOGGLE, T(L"마우스 보정"));
@@ -403,25 +379,7 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         trayUpdate();
         return 0;
     }
-    // 방향을 바꿀 키를 기다리는 중
-    if (g_catch) {
-        if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
-            if (int k = catchKey((int)wp)) {
-                g_settings.key = k;
-                g_settings.trig = 0;
-                setCatch(false);
-                saveAll();
-            }
-            return 0;
-        }
-        if (msg == WM_LBUTTONDOWN || msg == WM_CLOSE || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE))
-            setCatch(false);
-    }
     switch (msg) {
-    case WM_TURNED:
-        turnShow(wp ? 1 : -1);
-        if (g_page < 2 && IsWindowVisible(w)) InvalidateRect(w, nullptr, FALSE);
-        return 0;
     case WM_CREATE: {
         g_wnd = w;
         g_dpi = g_testDpi ? g_testDpi : GetDpiForWindow(w);
@@ -518,9 +476,7 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wp == TIMER_COPIED) {
             KillTimer(w, TIMER_COPIED);
             InvalidateRect(w, nullptr, FALSE);
-        } else if (wp == TIMER_TURN)
-            turnTick();
-        else if (wp == TIMER_TRAY)
+        } else if (wp == TIMER_TRAY)
             trayUpdate();
         else if (wp == TIMER_SAVE) {
             static int n;

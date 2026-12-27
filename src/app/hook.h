@@ -2,8 +2,6 @@
 #pragma once
 // ---------- 훅 스레드 ----------
 static WheelFilter g_filter;
-static WheelLock g_lock;
-static bool g_manual = false;  // 직접 전환이 작동 중
 static HHOOK g_hook;
 static double g_lastWheel = -1e9;
 static bool g_wasOn = true;
@@ -61,9 +59,8 @@ static void buttonLater(int b, bool down) { PostThreadMessageW(g_emitTid, WM_EMI
 
 static void publish() {
     static unsigned long long last = 0;
-    const unsigned long long now = g_filter.suppressed + g_lock.suppressed;
-    g_fixed += now - last;
-    last = now;
+    g_fixed += g_filter.suppressed - last;
+    last = g_filter.suppressed;
 }
 
 static ScrollGain g_gain;
@@ -71,14 +68,11 @@ static ScrollGain g_gain;
 // 휠 신호 하나를 판단한다. true = 그대로 통과
 static bool processWheel(int s, int notches) {
     double t = nowMs();
-    FilterAction a = g_manual ? g_lock.onTick(t, s) : g_filter.onTick(t, s);
-    int out = a.pass ? s * notches : a.inject;
-    // 통과하는 칸도 못 움직인 만큼을 조금 얹을 수 있다
-    double size = a.pass ? (notches - 1 + a.share) / notches : a.share;
-    record(t, s, out, false, size);
+    const bool pass = g_filter.onTick(t, s);
+    record(t, s, pass ? s * notches : 0);
     publish();
-    if (a.pass && a.share == 1 && g_gain.idle()) return true;
-    if (out) wheelLater(g_gain.delta(t, out > 0 ? 1 : -1, std::abs(out) * size));
+    if (pass && g_gain.idle()) return true;
+    if (pass) wheelLater(g_gain.delta(t, s, notches));
     return false;
 }
 
@@ -90,36 +84,7 @@ static bool g_ptrOn = false;
 // 누를 때 정한 역할(보정을 꺼도 적용). 뗄 때까지 유지한다 (-1 = 사용 안 함)
 static int g_pressedRole[BTN_COUNT] = {0, 1, 2, 3, 4};
 
-// 고른 키를 받는다. 키 입력을 엿보지 않고 Windows 에 그 키 하나만 등록한다
-static void applyKey() {
-    static int now = 0;
-    const int want = g_manual && !g_hookSettings.trig ? g_hookSettings.key : 0;
-    if (want == now) return;
-    if (now) UnregisterHotKey(g_hookWnd, 1);
-    const bool ok = !want || RegisterHotKey(g_hookWnd, 1, (UINT)(want >> 8) | MOD_NOREPEAT, (UINT)(want & 0xFF));
-    now = ok ? want : 0;
-    if (g_keyOk.exchange(ok) != ok) PostMessageW(g_wnd, WM_HOOKSTATE, 0, 0);
-}
-
-// 방향을 바꾼다. 누를 때 떨려도 한 번만 바꾼다
-static void turnNow() {
-    static double last = -1e9;
-    const double t = nowMs();
-    if (!g_manual || t - last < 150) return;
-    last = t;
-    g_lock.flip();
-    g_lockDir = g_lock.dir;
-    PostMessageW(g_wnd, WM_TURNED, g_lock.dir > 0, 0);
-}
-
 static void applyLive() {
-    const bool manual = g_enabled && g_hookSettings.manual;
-    if (manual != g_manual) {
-        g_manual = manual;
-        g_filter.reset();
-        g_lock.reset();
-        g_lockDir = g_lock.dir;
-    }
     g_filter.rule = TurnRule::of(g_strength);
     g_click.rule = g_hookSettings.click;
     g_click.rule.on = g_hookSettings.click.on && g_enabled;
@@ -148,25 +113,17 @@ static void flushClicks(double t) {
 // 버튼 신호 하나를 판단한다. true = 그대로 통과
 static bool processButton(int b, bool down) {
     double t = nowMs();
-    static double turnUp = -1e9;  // 방향을 바꾸는 옆 버튼을 마지막으로 뗀 때
-    const bool turner = g_manual && b > BTN_M && g_hookSettings.trig == b - BTN_M;
     bool pass, held = g_click.deadline() > 0;
     logBtn(t, b, down);
     if (down) {
         ++g_presses[b];
         int r = g_click.onDown(b, t);
         if (r == ClickFilter::UpThenDown) sendRole(b, false);
-        // 방향을 바꾸는 옆 버튼의 원래 기능은 쉰다
-        if (r && turner) {
-            g_pressedRole[b] = -1;
-            // 떼자마자 다시 눌린 것은 오래 누른 뒤라도 고장이다. 사람은 이렇게 빨리 다시 누르지 못한다
-            if (t - turnUp >= 60) turnNow();
-        } else if (r)
+        if (r)
             g_pressedRole[b] = !g_hookSettings.map[b] ? b : g_hookSettings.map[b] == 6 ? -1 : g_hookSettings.map[b] - 1;
         pass = r == ClickFilter::Pass && g_pressedRole[b] == b;
         if (r && !pass) sendRole(b, true);
     } else {
-        if (turner) turnUp = t;
         bool r = g_click.onUp(b, t);
         pass = r && g_pressedRole[b] == b;
         if (r && !pass) sendRole(b, false);
@@ -266,19 +223,15 @@ static LRESULT CALLBACK hookWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == TIMER_CLICK)
             flushClicks(nowMs() + 1);
         // Windows 가 훅을 조용히 떼어냈을 때를 대비한 주기적 재설치
-        else {
-            applyKey();  // 다른 프로그램이 쓰던 키가 풀렸을 수 있다
-            if (nowMs() - g_lastWheel > 1500) rehook();
-        }
+        else if (nowMs() - g_lastWheel > 1500)
+            rehook();
         return 0;
-    case WM_HOTKEY: turnNow(); return 0;
     case WM_REHOOK: rehook(); return 0;
     case WM_SETTINGS: {
         auto* c = (Settings*)lp;
         g_hookSettings = *c;
         delete c;
         applyLive();
-        applyKey();
         return 0;
     }
     // 화면 검사용
@@ -313,7 +266,6 @@ static DWORD WINAPI hookThread(void* ready) {
     g_hookSettings = g_settings;
     applyLive();
     g_hookWnd = CreateWindowW(wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_inst, nullptr);
-    applyKey();
     rehook();
     SetTimer(g_hookWnd, TIMER_REHOOK, 20000, nullptr);
     SetEvent((HANDLE)ready);

@@ -141,10 +141,7 @@ static void diagJudge(bool skipped) {
             return;
         }
         r.what = say(L"%d칸 중 %d칸이 반대로 튀었습니다.", a.ticks, a.bad);
-        r.set = c.manual ? std::wstring(L"'직접 전환'을 그대로 씁니다.")
-                         : say(a.bad * 10 >= a.ticks ? L"보정 강도 '%s'. 그래도 튀면 '직접 전환'을 써 보세요."
-                                                     : L"보정 강도 '%s'",
-                               T(a.strength == 2 ? L"강" : L"보통"));
+        r.set = say(L"보정 강도 '%s'", T(a.strength == 2 ? L"강" : L"보통"));
         g_exam.nextStrength = a.strength;
     } else if (g_exam.cur == D_CLICK) {
         int n = 0, bad = 0;
@@ -229,11 +226,6 @@ static bool sameSettings(const Settings& a, const Settings& b) {
 
 static void setDiag(int step) {
     g_diag = step;
-    // 재는 동안은 위아래로 굴려야 하므로 직접 전환을 쉰다
-    if (const int p = step ? g_pause | PAUSE_DIAG : g_pause & ~PAUSE_DIAG; p != g_pause) {
-        g_pause = p;
-        applySettings();
-    }
     g_watch = false;
     g_hot = g_down = 0;
     g_focusVis = false;
@@ -494,7 +486,7 @@ static void diagTick() {
                 }
                 if (e.out) {
                     d.speed.step(e.t);
-                    d.speed.add(e.t, e.out > 0 ? 1 : -1, std::abs(e.out) * e.size);
+                    d.speed.add(e.t, e.out > 0 ? 1 : -1, std::abs(e.out));
                 }
             }
             d.speed.step(t);

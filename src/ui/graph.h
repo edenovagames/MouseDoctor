@@ -91,7 +91,7 @@ static void strip(RF r, bool raw, const std::vector<Ev>& ev, double now) {
             if (!s) continue;
             float x = std::round((r.right - 14 - (float)((now - e.t) / 6000) * (r.right - x0 - 20)) * g_scale) /
                       g_scale,
-                  h = std::max(5.f, top * (raw ? 1 : std::min(1.f, e.size)));
+                  h = std::max(5.f, top);
             // 오래된 막대는 왼쪽 끝에서 옅어진다
             if (x < x0) continue;
             RF b = s > 0 ? RF{x, mid - 2 - h, x + w, mid - 2} : RF{x, mid + 2, x + w, mid + 2 + h};

@@ -23,13 +23,6 @@ static void ends(RF r, float y, const wchar_t* a, const wchar_t* b) {
 static const wchar_t* const kRole[] = {
     L"그대로", L"왼쪽 클릭", L"오른쪽 클릭", L"휠 클릭", L"뒤로", L"앞으로", L"사용 안 함"};
 
-// 방향 전환 키
-static const wchar_t* const kTrig[] = {L"키보드 키 고르기...", L"옆 버튼 (뒤로)", L"옆 버튼 (앞으로)"};
-
-static std::wstring trigName() {
-    return g_settings.trig ? std::wstring(T(kTrig[g_settings.trig])) : keyName(g_settings.key);
-}
-
 // 누르면 그 화면으로 가는 카드
 static void tile(int id, RF r) {
     card(r);
@@ -107,10 +100,7 @@ static void pageHome() {
     const PointerRule& p = g.ptr;
     const wchar_t* level[] = {L"약", L"보통", L"강"};
     wchar_t d[3][120];
-    if (g.manual)
-        swprintf_s(d[0], T(L"직접 전환, %s, 지금 방향 %s"), trigName().c_str(), T(g_lockDir > 0 ? L"위로" : L"아래로"));
-    else
-        swprintf_s(d[0], T(L"자동, 강도 %s"), T(level[g_strength]));
+    swprintf_s(d[0], T(L"강도 %s"), T(level[g_strength]));
     swprintf_s(d[1], T(L"기준 시간 %.3f초%s, 드래그 끊김 방지 %s"), g.click.ms / 1000, g.clickAuto ? T(L"(자동)") : L"",
         T(g.click.drag ? L"켜짐" : L"꺼짐"));
     if (p.still)
@@ -164,38 +154,9 @@ static void limitTip() {
     neon(r, 12, P.tint, .6f);
     text(L"튐이 심하면 조금 남을 수 있습니다", {r.left + 18, r.top + 13, r.right, r.bottom}, 14, 600, P.text);
     text(
-        L"반대로 튄 신호가 많을수록 어느 쪽으로 굴렸는지 가려내기 어려워 스크롤이 덜 매끄러울 수 있습니다. 증상이 심하면 '직접 전환'을 쓰거나 휠을 청소해 보세요.",
+        L"반대로 튄 신호가 많을수록 어느 쪽으로 굴렸는지 가려내기 어려워 스크롤이 덜 매끄러울 수 있습니다. 증상이 심하면 강도를 '강'으로 바꾸거나 휠을 청소해 보세요.",
         {r.left + 18, r.top + 39, r.right - 18, r.bottom}, 12.5f, 400, P.sub);
 }
-
-// 직접 전환을 골랐을 때: 방향 전환 키와 지금 방향
-static void manualCards(RF r, RF low) {
-    const bool key = !g_settings.trig;
-    label(low, L"방향 전환 키", nullptr);
-    choice(ID_TRIG, {r.right - 256, low.top + 14, r.right - 20, low.top + 48},
-        g_catch ? L"키를 누르세요 (Esc: 취소)" : trigName().c_str());
-    const wchar_t* bad = g_catch            ? g_catchBad
-                         : key && !g_keyOk ? L"다른 프로그램이 이 키를 쓰고 있습니다. 다른 키를 골라 주세요."
-                                           : nullptr;
-    text(bad     ? bad
-            : g_catch ? L"F1~F12 같은 키 하나나, Ctrl 또는 Alt를 함께 누른 키를 쓸 수 있습니다."
-            : key     ? L"이 키는 방향을 바꾸는 데만 쓰이고 다른 프로그램에는 전달되지 않습니다."
-                      : L"이 버튼의 원래 기능은 쉽니다. '버튼 역할 바꾸기'에서 다른 버튼에 맡길 수 있습니다.",
-        {r.left + 20, r.top + 102, r.right - 20, r.bottom}, 12.5f, 400, bad ? P.bad : P.sub);
-    r = box(kX, 244, kCW, 106);
-    card(r);
-    const bool up = g_lockDir > 0, on = g_enabled && g_hookOk;
-    RF q = box(r.left + 20, r.top + 21, 64, 64);
-    fill(q, 12, P.inset);
-    neon(q, 12, P.tint, on ? 1.f : 0.f);
-    arrow((q.left + q.right) / 2, (q.top + q.bottom) / 2, 26, up, on ? P.tint : P.sub, 3);
-    text(say(L"지금 방향: %s", T(up ? L"위로" : L"아래로")).c_str(), {q.right + 20, r.top + 18, r.right - 20, r.bottom}, 16.5f,
-        700, P.text);
-    text(L"누를 때마다 방향이 바뀝니다. 누르기 전에는 휠을 반대로 굴려도 움직이지 않습니다.",
-        {q.right + 20, r.top + 47, r.right - 20, r.bottom}, 12.5f, 400, P.sub);
-}
-
-static void limitTip();
 
 static void pageWheel() {
     title(L"휠 튐 보정", L"굴리는 도중 반대로 튀는 신호를 바로잡습니다.");
@@ -205,26 +166,16 @@ static void pageWheel() {
         text(L"\uE946", {b.left + 8, b.top, b.left + 32, b.bottom}, 13, 400, P.tint, CENTER | VMID | ICON);
         text(L"보정의 한계", {b.left + 32, b.top, b.right - 8, b.bottom}, 13, 600, P.text, VMID);
     }
-    const bool manual = g_settings.manual;
-    RF r = box(kX, 98, kCW, 134), low = {r.left, r.top + 44, r.right, r.bottom};
+    RF r = box(kX, 98, kCW, 92);
     card(r);
-    label(r, L"보정 방식", nullptr);
-    const wchar_t* way[] = {L"자동", L"직접 전환"};
-    segment(ID_MODE0, 2, way, {r.right - 256, r.top + 14, r.right - 20, r.top + 48}, manual);
-    if (manual) {
-        manualCards(r, low);
-        graphCard(box(kX, 362, kCW, 234));
-        limitTip();
-        return;
-    }
-    label(low, L"보정 강도", nullptr);
+    label(r, L"보정 강도", nullptr);
     const wchar_t* n[] = {L"약", L"보통", L"강"};
-    segment(ID_WEAK, 3, n, {r.right - 256, low.top + 14, r.right - 20, low.top + 48}, g_strength);
+    segment(ID_WEAK, 3, n, {r.right - 256, r.top + 14, r.right - 20, r.top + 48}, g_strength);
     const wchar_t* d[] = {L"방향이 가장 빨리 바뀝니다. 짧은 튐이 가끔 보일 수 있습니다.",
         L"권장. 튄 신호를 거르면서 방향 전환도 빨리 따라갑니다.",
         L"튐이 가장 적게 보입니다. 대신 방향이 가장 늦게 바뀝니다."};
-    text(d[g_strength], {r.left + 20, r.top + 102, r.right - 20, r.bottom}, 12.5f, 400, P.sub);
-    graphCard(box(kX, 244, kCW, 352));
+    text(d[g_strength], {r.left + 20, r.top + 58, r.right - 20, r.bottom}, 12.5f, 400, P.sub);
+    graphCard(box(kX, 202, kCW, 394));
     limitTip();
 }
 
@@ -382,11 +333,7 @@ static void pageButtons() {
         int id = ID_MAP0 + BTN_M + i;
         text(nm[i], {r.left + 20, y, r.right - 220, y + 34}, 14, 400, P.text, VMID);
         const RF q = {r.right - 200, y, r.right - 20, y + 34};
-        // 방향을 바꾸는 옆 버튼은 그 화면에서 정한다
-        if (g_settings.manual && i && g_settings.trig == i)
-            choice(ID_GO0 + 1, q, L"휠 방향 바꾸기");
-        else
-            choice(id, q, kRole[g_settings.map[BTN_M + i]]);
+        choice(id, q, kRole[g_settings.map[BTN_M + i]]);
     }
 }
 
@@ -451,7 +398,7 @@ static void pageAbout() {
         {ID_DISCORD, L"\uE8F2", L"Discord", L"커뮤니티 참여하기", L"\uE8A7"},
         {ID_MAIL, L"\uE715", L"이메일", L"edenovagames@gmail.com", nullptr},
         {ID_CHANGES, L"\uE81C", L"업데이트 내역", L"버전별로 달라진 점", L"\uE76C"},
-        {ID_LICENSE, L"\uE8A5", L"오픈소스 라이선스", L"GPL 3.0 · Microsoft STL (Apache 2.0)", L"\uE76C"}};
+        {ID_LICENSE, L"\uE8A5", L"오픈소스 라이선스", L"GPL 3.0 · MIT · Apache 2.0", L"\uE76C"}};
     for (int i = 0; i < 5; ++i) {
         RF q = box(kX, r.top + H + i * R, kCW, R), in = {q.left + 8, q.top + 4, q.right - 8, q.bottom - 4};
         float h = anim(1000 + l[i].id, g_hot == l[i].id);
