@@ -231,7 +231,7 @@ try:
     # 3. 제거: 설정 남기기 -> 다시 설치 -> 모두 지우기
     un = os.path.join(home, "Uninstall.exe")
     os.makedirs(data, exist_ok=True)
-    open(os.path.join(data, "model.dat"), "wb").write(b"x" * 100)
+    open(os.path.join(data, "wheel-log.csv"), "wb").write(b"x" * 100)
     q = subprocess.Popen([os.path.join(home, "MouseDoctor.exe"), "--test4", "--tray"])
     wait(app)
     keep = os.path.join(home, "내 메모.txt")
@@ -251,8 +251,8 @@ try:
         and reg(UN, "DisplayName") is None,
     )
     check(
-        "  설정과 학습은 남음",
-        reg("Software\\" + NAME, "Sens") == 175 and os.path.exists(os.path.join(data, "model.dat")),
+        "  설정과 기록은 남음",
+        reg("Software\\" + NAME, "Sens") == 175 and os.path.exists(os.path.join(data, "wheel-log.csv")),
     )
     click(h, *GO)
     check("  끝냄", wait(lambda: p.poll() is not None))
@@ -276,7 +276,7 @@ try:
     check("모두 지우기", wait(lambda: step() == 2))
     click(h, *GO)
     check(
-        "  폴더, 설정, 학습 결과까지 없어짐",
+        "  폴더, 설정, 기록까지 없어짐",
         wait(lambda: files(home) is None, 8) and files(data) is None and reg("Software\\" + NAME, "Sens") is None,
         files(home),
         files(data),

@@ -123,7 +123,7 @@ static void resetSheet() {
     const float x = r.left + 32, w = 480 - 64;
     bool any = false;
     text(L"보정 기록 초기화", {x, r.top + 24, r.right, r.bottom}, 22, 700, P.text);
-    text(L"고른 횟수를 0으로 되돌립니다. 설정과 학습한 내용은 그대로 둡니다.", {x, r.top + 57, r.right - 20, r.bottom},
+    text(L"고른 횟수를 0으로 되돌립니다. 설정은 그대로 둡니다.", {x, r.top + 57, r.right - 20, r.bottom},
         13, 400, P.sub);
     unsigned long long clicks = 0;
     for (auto& f : g_clickFixed) clicks += f;

@@ -3,6 +3,8 @@
 ## 1.2.0 (2026-12-28)
 - Changing direction no longer pushes the page the old way first. The first reverse signal is ignored, and scrolling follows the new direction from the second notch.
 - The "Keep moving when a reverse signal arrives" setting is gone, because it caused that push.
+- New: Manual wheel fix. If Automatic still bothers you, choose Manual and the direction changes only when you press a key (F1 at first). Jumps never reverse the page. You can pick another key or a side button.
+- MouseDoctor no longer learns from your wheel. Measurements showed it made no difference on a wheel that jumps. The old records are deleted, and wheel movements are no longer stored.
 - The license window now also shows MouseDoctor's own license (GPL 3.0) and where to find the source code.
 - Installing again in another language no longer sometimes leaves the old shortcut behind.
 

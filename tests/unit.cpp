@@ -215,6 +215,34 @@ int main() {
     blocked = 0;
     for (int i = 0; i < 40; ++i) blocked += !m.onMove(x += 8, i < 20 ? 5 : 260, 0);
     ok(blocked == 1 && m.spikes == 0, "진짜 빠른 이동은 첫 신호만 늦음");
+    // ---------- 직접 전환 ----------
+    {
+        WheelLock k;
+        double t = 1e6;
+        auto go = [&](double gap, int s) {
+            FilterAction a = k.onTick(t += gap, s);
+            return a.pass ? s * a.share : a.inject * a.share;
+        };
+        double sum = 0;
+        bool back = false, big = false;
+        for (int i = 0; i < 60; ++i) {
+            const double o = go(40, i % 10 == 5 || i % 20 == 6 ? 1 : -1);
+            sum += o;
+            back |= o > 0;
+            big |= o < -1.2501;
+        }
+        ok(!back && !big && std::abs(sum + 60) <= 1.01 && k.suppressed == 9,
+            "직접 전환: 튄 칸은 버리고, 간 거리는 나눠서 채움");
+        k.reset();
+        sum = 0;
+        go(900, -1);
+        for (int i = 0; i < 30; ++i) sum += std::abs(go(40, 1));
+        ok(!sum && go(40, -1) == -1 && k.suppressed == 9,
+            "직접 전환: 누르기 전에는 아무리 반대로 굴려도 움직이지 않고, 튐으로 세지 않음");
+        k.flip();
+        ok(go(40, 1) == 1 && go(40, 1) == 1 && go(40, -1) == 0 && go(5000, -1) == 0 && go(40, 1) == 1.25,
+            "직접 전환: 누르면 첫 칸부터 새 방향, 쉬었다 굴려도 그 방향 그대로");
+    }
     // ---------- 휠 튐 보정 v7 ----------
     {
         auto out = [](const FilterAction& a, int s) { return (a.pass ? s : a.inject) * a.share; };
@@ -224,10 +252,6 @@ int main() {
             std::vector<double> o;
             for (auto& k : v) {
                 t += k.first;
-                if (f.deadline() > 0 && f.deadline() <= t) {
-                    int q = f.onTimeout();
-                    if (q) o.push_back(q);
-                }
                 o.push_back(out(f.onTick(t, k.second), k.second));
             }
             return o;
@@ -252,43 +276,22 @@ int main() {
         ok(o[4] == 0 && o[5] == 1 && o[6] == 1.25 && std::abs(sum - 12) < .3 &&
                 *std::max_element(o.begin(), o.end()) <= 1.2501,
             "v7: 전환은 첫 칸에서 밀리지 않고 둘째 칸부터 한 칸씩 따라가며, 끝까지 굴리면 간 거리가 같음");
-        // 멀쩡한 마우스로 배우면 첫 칸부터 그대로 따라가고, 심하게 튀는 마우스로 배우면 조심한다
+        f.reset();
+        o = play(f, {{900, -1}, {40, -1}, {40, -1}, {1500, 1}, {40, 1}, {1500, -1}, {40, 1}, {40, 1}});
+        ok(o[3] == 1 && o[4] == 1 && o[5] == -1 && o[6] > 0,
+            "v7: 쉬었다 굴리면 첫 칸부터 그 방향, 그것이 튐이었으면 바로 되돌림");
         std::mt19937 g(5);
         std::uniform_real_distribution<double> q;
-        WheelLearner good, worn;
-        for (int b = 0; b < 30; ++b)
-            for (int w = 0; w < 2; ++w) {
-                std::vector<RawTick> h;
-                int d = 1;
-                while (h.size() < 500) {
-                    int n = 4 + g() % 12;
-                    for (int i = 0; i < n; ++i) {
-                        h.push_back({(float)(i ? 20 + 40 * q(g) : 150 + 300 * q(g)), d});
-                        if (w && i > 1 && q(g) < .2) h.push_back({(float)(150 + 200 * q(g)), -d});
-                    }
-                    if (q(g) < .5) d = -d;
-                }
-                (w ? worn : good).learn(h);
-            }
-        double one[] = {1};
-        TurnRule rg = good.rule(1), rw = worn.rule(1);
-        double pg = TurnRule::chance(rg.one, one, 1), pw = TurnRule::chance(rw.one, one, 1);
-        printf("  첫 반대 칸의 전환 확률: 멀쩡한 마우스 %.2f, 튀는 마우스 %.2f\n", pg, pw);
-        f.rule = rg;
-        ok(f.first(pg) < -.8, "v7: 멀쩡한 마우스로 배우면 첫 칸부터 따라감");
-        f.rule = rw;
-        ok(f.first(pw) == 0, "v7: 튀는 마우스로 배우면 첫 칸에서 거꾸로 가지 않음");
         // 아무 신호나 넣어도 값이 정상 범위이고, 한 칸에 나가는 양이 1.25칸을 넘지 않는다
         // 신호가 온 쪽의 반대로는 어떤 때도 밀지 않는다
         bool fine = true, push = false;
         for (int c = 0; c < 11; ++c)
             for (int st = 0; st < 3; ++st) {
                 WheelFilter z;
-                z.rule = (st ? worn : good).rule(st);
+                z.rule = TurnRule::of(st);
                 double t = 0;
                 for (int i = 0; i < 20000; ++i) {
                     t += q(g) < .1 ? 900 * q(g) + 100 : q(g) < .1 ? 3 * q(g) : 120 * q(g);
-                    if (z.deadline() > 0 && z.deadline() <= t) z.onTimeout();
                     int s = q(g) < .5 ? 1 : -1;
                     double x = out(z.onTick(t, s), s) * s;
                     push |= x < 0;
@@ -299,34 +302,8 @@ int main() {
         ok(fine, "v7: 어떤 신호에도 한 칸에 1.25칸을 넘지 않음");
         ok(!push, "v7: 어떤 신호에도 가던 쪽으로 밀지 않음");
     }
-    // v5 의 학습 결과를 이어받는다
-    {
-        struct Old {
-            unsigned magic = 0x354D4657, size = 9656;
-            unsigned long long ticks = 31388;
-            int batches = 42, noise = 432, real = 641;
-            float starts = 380, bad[4] = {1, 1, 0, 0};
-            int n = 600, next = 139;
-
-            struct {
-                float before, pace, gap;
-                int real;
-            } s[600];
-        } o;
-
-        static_assert(sizeof(Old) == 9656, "v5");
-        for (int i = 0; i < 600; ++i) o.s[i] = {200, 40, (float)(i == 138 ? 77 : 30), i % 9 != 0};
-        WheelModel m;
-        ok(m.load(&o, sizeof o) && m.valid() && m.ticks == 31388 && m.n == 400 && m.at(399).c.gap == 77 &&
-                std::abs(m.prior - .39f) < .02f,
-            "v5 의 학습 결과를 이어받음");
-        WheelModel k;
-        ok(k.load(&m, sizeof m) && k.ticks == 31388 && !k.load(&m, 100) && k.ticks == 31388,
-            "저장한 모델을 다시 읽음, 깨진 파일은 무시");
-    }
     // ---------- 진단 ----------
     {
-        WheelLearner L;
         auto roll = [](int want, std::vector<int> bad, double gap = 45) {
             WheelTest w(want);
             double x = 1000;
@@ -336,18 +313,18 @@ int main() {
             return w;
         };
         WheelTest a[2] = {roll(-1, {10, 30, 60, 90, 120}), roll(1, {7, 25, 50, 80, 110, 140})};
-        auto v = wheelAdvice(a, 2, L);
+        auto v = wheelAdvice(a, 2);
         ok(v.ticks == 300 && v.bad == 11 && v.strength == 1, "진단: 300칸에 11번 튀면 보통");
         WheelTest b[2] = {roll(-1, {}), roll(1, {})};
-        v = wheelAdvice(b, 2, L);
+        v = wheelAdvice(b, 2);
         ok(v.bad == 0 && v.strength == 1, "진단: 튀지 않으면 0번");
         std::vector<int> runs;
         for (int i = 6; i < 148; i += 7)
             for (int k = 0; k < 3; ++k) runs.push_back(i + k);
         WheelTest c[2] = {roll(-1, runs, 30), roll(1, runs, 30)};
-        v = wheelAdvice(c, 2, L);
+        v = wheelAdvice(c, 2);
         printf("  세 칸씩 튀는 휠: 보통이면 %.1f칸, 강이면 %.1f칸이 샘 -> 강도 %d\n",
-            c[0].leaks(L.rule(1)) + c[1].leaks(L.rule(1)), c[0].leaks(L.rule(2)) + c[1].leaks(L.rule(2)), v.strength);
+            c[0].leaks(TurnRule::of(1)) + c[1].leaks(TurnRule::of(1)), c[0].leaks(TurnRule::of(2)) + c[1].leaks(TurnRule::of(2)), v.strength);
         ok(v.strength == 2, "진단: 세 칸씩 튀면 강");
         WheelTest d(-1);
         bool same = true;

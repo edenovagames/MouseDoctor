@@ -279,7 +279,7 @@ static void draw() {
         head(g_have == 2 ? L"마우스닥터를 다시 설치합니다"
              : g_have    ? L"새 버전으로 바꿉니다"
                          : L"마우스닥터를 설치합니다",
-            g_have ? L"설정과 학습한 내용은 그대로 이어집니다."
+            g_have ? L"설정과 기록은 그대로 이어집니다."
                    : L"고장 난 마우스를 바로잡는 앱입니다. 관리자 권한은 필요 없습니다.");
         RF r = box(kX, 98, kCW, 70);
         card(r);
@@ -299,7 +299,7 @@ static void draw() {
         card(r);
         text(L"지우는 것", {r.left + 20, r.top + 14, r.right, r.bottom}, 15, 600, P.text);
         text(L"프로그램, 바로 가기, 자동 실행 등록", {r.left + 20, r.top + 38, r.right, r.bottom}, 12.5f, 400, P.sub);
-        rowToggle(B_WIPE, box(kX, 180, kCW, 70), L"설정과 학습한 내용도 지우기",
+        rowToggle(B_WIPE, box(kX, 180, kCW, 70), L"설정과 기록도 지우기",
             L"남겨 두면 다시 설치했을 때 그대로 이어 쓸 수 있습니다.", g_wipe);
         left(L"취소");
         right(L"제거", 2);
@@ -320,7 +320,7 @@ static void draw() {
         head(g_remove ? L"제거했습니다"
              : g_have ? L"업데이트를 마쳤습니다"
                       : L"설치를 마쳤습니다",
-            g_remove ? (g_wipe ? L"설정과 학습한 내용도 지웠습니다." : L"설정과 학습한 내용은 남겨 두었습니다.")
+            g_remove ? (g_wipe ? L"설정과 기록도 지웠습니다." : L"설정과 기록은 남겨 두었습니다.")
                      : L"시작 메뉴에서 언제든 열 수 있습니다.");
         const float cx = kX + kCW / 2, cy = g_remove ? 222.f : 188.f, R = g_remove ? 96.f : 78.f, s = R / 96;
         ringTo(cx, cy, R, 1);

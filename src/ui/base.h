@@ -11,8 +11,8 @@ static POINT g_panelAt = {};
 static SIZE g_panelSize = {};
 static int g_barPx = 0;
 static bool g_full = false;  // 최대화된 상태
-static const int kGuidePages = 5;
-// g_page: 0 홈 1 휠 튐 2 더블 클릭 3 포인터 4 스크롤 5 버튼 6 설정 7 정보.  g_guide: 1~5 = 사용 안내
+static const int kGuidePages = 4;
+// g_page: 0 홈 1 휠 튐 2 더블 클릭 3 포인터 4 스크롤 5 버튼 6 설정 7 정보.  g_guide: 1~4 = 사용 안내
 static int g_dpi = 96, g_page = 0, g_guide = 0;
 static bool g_autorun = false;
 // g_sheet: 떠 있는 글 읽는 창

@@ -1,7 +1,7 @@
 // 마우스 진단: 정해진 동작을 시키고, 그 동작에서 나올 수 없는 신호를
 // 세어 맞는 설정을 고른다 (Windows API 와 무관한 순수 로직)
 #pragma once
-#include "learner.h"
+#include "filter.h"
 #include "mouse.h"
 
 // ---------- 휠: 한 방향으로만 굴리게 한다. 반대 신호는 모두 튐이다 ----------
@@ -60,10 +60,6 @@ struct WheelTest {
         if (v.empty()) return 0;
         f.onTick(v[0].t - 5000, want);
         for (auto& k : v) {
-            if (f.deadline() > 0 && f.deadline() <= k.t) {
-                int o = f.onTimeout();
-                n += o && o != want;
-            }
             FilterAction a = f.onTick(k.t, k.s);
             if ((a.pass ? k.s : a.inject) == -want) n += a.share;
         }
@@ -82,10 +78,10 @@ struct WheelAdvice {
 
 // 강도: '강'은 방향을 바꿀 때 훨씬 늦으므로, '보통'으로는 100칸에
 // 3칸 넘게 새고 '강'이면 크게 줄 때만 쓴다. 아니면 '보통'.
-static WheelAdvice wheelAdvice(const WheelTest* test, int n, const WheelLearner& learner) {
+static WheelAdvice wheelAdvice(const WheelTest* test, int n) {
     WheelAdvice a;
     double normal = 0, strong = 0;
-    TurnRule r1 = learner.rule(1), r2 = learner.rule(2);
+    TurnRule r1 = TurnRule::of(1), r2 = TurnRule::of(2);
     for (int i = 0; i < n; ++i) {
         a.ticks += (int)test[i].v.size();
         a.bad += test[i].bad();

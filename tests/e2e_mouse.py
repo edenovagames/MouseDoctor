@@ -4,6 +4,8 @@ import ctypes, os, shutil, subprocess, sys, threading, time, winreg
 from ctypes import wintypes as W
 
 u = ctypes.WinDLL("user32", use_last_error=True)
+# PC 가 바쁠 때도 신호를 제때 보내도록 앱과 같은 높은 우선순위로 돈다
+ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x80)
 P = ctypes.c_size_t
 IN, OUT = 0x57485431, 0x57485432
 
@@ -280,6 +282,55 @@ session(
             [(15, "W")] * 25,
             lambda g: all(int(x[1:]) % 120 == 0 for x in g.split()) and sum(int(x[1:]) for x in g.split()) < -6000,
         )
+    ],
+)
+
+
+# 직접 전환: 누를 때만 방향이 바뀐다. 사용자 화면에서 도는 검사이므로 화살표는 띄우지 않는다(Quiet)
+flip = lambda g=600: click(g=g)
+# 보정을 껐다 켜면 아래로 돌아간다. 다시 잴 때도 늘 같은 방향에서 시작한다
+down = [(600, "보정 전환"), (60, "보정 전환")]
+session(
+    {"Manual": 1, "Trig": 2, "Quiet": 1, "Click": 0, "Buttons": btn(0, 0, 0, 3, 0)},
+    [
+        (
+            "직접: 튐은 버리고 모자란 만큼 나눠 돌려줌",
+            down + [(900, "W"), (40, "W"), (40, "Wu")] + [(40, "W")] * 5,
+            "W-120 W-120 W-150 W-150 W-150 W-150 W-120",
+        ),
+        ("직접: 누르기 전에는 반대로 굴려도 그대로", down + [(900, "Wu")] + [(40, "Wu")] * 5, ""),
+        (
+            "직접: 옆 버튼으로 바꾸면 첫 칸부터 새 방향, 다시 누르면 원래대로",
+            down + flip() + [(60, "Wu")] * 3 + [(60, "W")] + flip(300) + [(60, "W"), (60, "Wu")],
+            "W120 W120 W120 W-120",
+        ),
+        (
+            "직접: 그 버튼이 고장 나 두 번 눌려도 한 번만 바뀜",
+            down + flip() + click(g=12, n=5) + [(60, "Wu")] * 2,
+            "W120 W120",
+        ),
+        (
+            "직접: 오래 누르고 뗄 때 떨려도 한 번만 바뀜",
+            down + click(g=600, n=400) + click(g=12, n=30) + [(60, "Wu")] * 2,
+            "W120 W120",
+        ),
+        (
+            "직접: 빨리 두 번 누르면 두 번 바뀜",
+            down + click(g=600) + click(g=110) + [(60, "W")],
+            "W-120",
+        ),
+        ("직접: 휠 클릭은 원래대로", click("M"), "M+ M-"),
+        (
+            "직접: 보정을 끄면 그 버튼도 휠도 원래대로",
+            [(0, "보정 전환")] + click(g=300) + [(60, "Wu"), (60, "W"), (60, "보정 전환"), (300, "W"), (60, "Wu")],
+            "X2+ X2- W120 W-120 W-120",
+        ),
+    ],
+)
+session(
+    {"Manual": 1, "Trig": 2, "Quiet": 1, "Sens": 50},
+    [
+        ("직접: 감도도 함께", down + click(g=600) + [(60, "Wu")] * 4, total(240, 1)),
     ],
 )
 

@@ -1,8 +1,8 @@
 // 보정 결과를 새 마우스와 견주는 채점. 정답 방향대로 한 칸에 1씩 움직이는 것이 만점이다
 #pragma once
-#include "../src/core/learner.h"
-#include "v5.h"
+#include "../src/core/filter.h"
 #include <cstdio>
+#include <vector>
 
 struct Score {
     double n = 0, bounce = 0, back = 0, stall = 0, turns = 0, wait = 0, full = 0, push = 0, fast = 0, sq = 0, pos = 0,
@@ -106,31 +106,12 @@ struct Judge {
 
 static double amt(const FilterAction& a, int s) { return (a.pass ? s : a.inject) * a.share; }
 
-static double amt(const v5::FilterAction& a, int s) { return a.pass ? s : a.inject * a.share; }
-
 struct Raw {
-    double deadline() const { return 0; }
-
-    int onTimeout() { return 0; }
-
     FilterAction onTick(double, int) { return {true, 0, 1}; }
 };
 
-// 이어 가기 정도는 v5 에만 있다
-static void set(WheelFilter&, double) {}
-
-static void set(v5::WheelFilter& f, double carry) { f.carry = v5::CarryRule::of(carry); }
-
 template <class F>
 static void feed(F& f, Judge& j, double t, double gap, int s, int tr) {
-    if (f.deadline() > 0 && f.deadline() <= t) {
-        double q = f.deadline();
-        int o = f.onTimeout();
-        if (o) {
-            j.off += o;
-            j.out(q, o);
-        }
-    }
     j.in(t, gap, s, tr);
     j.tick(t, s, amt(f.onTick(t, s), s));
 }

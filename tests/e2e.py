@@ -4,6 +4,8 @@ import ctypes, os, shutil, subprocess, sys, threading, time
 from ctypes import wintypes as W
 
 u = ctypes.WinDLL("user32", use_last_error=True)
+# PC 가 바쁠 때도 신호를 제때 보내도록 앱과 같은 높은 우선순위로 돈다
+ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x80)
 ULONG_PTR = ctypes.c_size_t
 IN, OUT = 0x57485431, 0x57485432
 
@@ -190,10 +192,9 @@ finally:
     except subprocess.TimeoutExpired:
         p.kill()
         print("KILLED")
-hist = os.path.join(os.environ["LOCALAPPDATA"], "MouseDoctor-Test", "history.csv")
-n = sum(l[0] != "#" for l in open(hist))
-ok.append(n == inputs[0])
-print("PASS" if ok[-1] else "FAIL", "기록 누적", n, "/", inputs[0])
+left = [f for f in ("history.csv", "model.dat") if os.path.exists(os.path.join(os.environ["LOCALAPPDATA"], "MouseDoctor-Test", f))]
+ok.append(not left)
+print("PASS" if ok[-1] else "FAIL", "휠을 굴린 기록을 남기지 않음", left)
 clean()
 print("SendInput 반환값:", {x: sends.count(x) for x in set(sends)})
 print("ALL PASS" if all(ok) else "SOME FAILED")

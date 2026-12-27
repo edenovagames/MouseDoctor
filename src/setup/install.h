@@ -220,7 +220,7 @@ static bool uninstall() {
     RegDeleteKeyValueW(HKEY_CURRENT_USER, kApproved, id().c_str());
     // 앱이 만드는 파일만 이름으로 지운다. 폴더는 비었을 때만 없어진다
     if (g_wipe) {
-        at(80, L"설정과 학습한 내용을 지우는 중");
+        at(80, L"설정과 기록을 지우는 중");
         Str d = known(FOLDERID_LocalAppData) + L"\\" + id();
         for (auto* n : {L"\\model.dat", L"\\model.tmp", L"\\history.csv", L"\\history-old.csv", L"\\wheel-log.csv"})
             DeleteFileW((d + n).c_str());

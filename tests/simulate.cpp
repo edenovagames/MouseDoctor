@@ -1,6 +1,6 @@
 // 대량 시뮬레이션: 휠 기록을 쉰 구간(0.8초) 단위 조각으로 나눠
 // 무작위로 이어 붙이고 간격을 흔들어 가상의 스크롤을 만든다.
-//   학습에 쓰는 조각과 시험하는 조각은 겹치지 않는다(5토막 교차 검증).  simulate.exe 기록파일 [반복 수] [v5 의 이어 가기 %]
+//   simulate.exe 기록파일 [반복 수]
 #include "score.h"
 #include <atomic>
 #include <chrono>
@@ -105,77 +105,35 @@ static Score run(F& f, Gen g, long n) {
     return j.m;
 }
 
-static constexpr int F = 5, C = 6, W = 5;  // 토막 수, 학습량 단계 수, 마우스 상태 수
-static constexpr long cp[C] = {0, 500, 2000, 5000, 15000, 40000}, T = 20000;
-static Score raw[W], a5[W][C], a6[W][3][C];
+static constexpr int W = 5;  // 마우스 상태 수
+static constexpr long T = 20000;
+static Score raw[W], got[W][3];
 
 int main(int c, char** v) {
     if (c < 2) return 1;
-    Pool all = load(v[1]);
-    int reps = c > 2 ? atoi(v[2]) : 20;
-    const double carry = (c > 3 ? atoi(v[3]) : 10) / 100.;
+    const Pool all = load(v[1]);
+    const int reps = c > 2 ? atoi(v[2]) : 20;
     const double wear[W] = {0, .4, 1, 2, 4};
     const char* wn[W] = {"튐 없는 새 마우스", "튐이 가끔 (기록의 0.4배)", "기록할 때 수준", "튐 2배", "튐 4배"};
+    const char* name[] = {"약", "보통", "강"};
     std::mutex mu;
     std::atomic<int> job{0};
     auto t0 = std::chrono::steady_clock::now();
     auto work = [&] {
-        for (int q; (q = job++) < W * F * reps;) {
-            int w = q % W, fo = q / W % F, r = q / W / F;
-            Pool tr, te;
-            for (size_t i = 0; i < all.size(); ++i) ((int)(i * F / all.size()) == fo ? te : tr).push_back(all[i]);
-            // 토막의 실제 칸 수만큼 비중을 준다
-            size_t nt = 0, na = 0;
-            for (auto& y : te) nt += y.r.size();
-            for (auto& y : all) na += y.r.size();
-            const long T = (long)(::T * F * nt / na);
-            unsigned seed = 1000 + r * 97 + fo;
-            Gen test{te, std::mt19937(seed), wear[w]};
-            Raw f0;
-            Score a = run(f0, test, T), x5[C], x6[3][C];
-            WheelLearner L;
-            v5::WheelLearner O;
-            Gen g{tr, std::mt19937(seed + 7777), wear[w]};
-            std::vector<Rec> s;
-            std::vector<RawTick> bt;
-            std::vector<v5::RawTick> bo;
-            long n = 0;
-            int k = 0;
-            auto check = [&] {
-                v5::WheelFilter o;
-                o.rule = O.rule(1);
-                set(o, carry);
-                x5[k] = run(o, test, T);
-                for (int st = 0; st < 3; ++st) {
-                    WheelFilter f;
-                    f.rule = L.rule(st);
-                    set(f, carry);
-                    x6[st][k] = run(f, test, T);
-                }
-                ++k;
-            };
-            check();
-            while (k < C) {
-                g.next(s);
-                for (auto& y : s) {
-                    bt.push_back({(float)y.gap, y.s});
-                    bo.push_back({(float)y.gap, y.s});
-                }
-                if (bt.size() >= WheelLearner::kBatch) {
-                    n += (long)bt.size();
-                    L.learn(bt);
-                    O.learn(bo);
-                    bt.clear();
-                    bo.clear();
-                    if (n >= cp[k]) check();
-                }
+        for (int q; (q = job++) < W * reps;) {
+            const int w = q % W;
+            const Gen test{all, std::mt19937(1000 + q / W), wear[w]};
+            Raw r;
+            const Score a = run(r, test, T);
+            Score x[3];
+            for (int st = 0; st < 3; ++st) {
+                WheelFilter f;
+                f.rule = TurnRule::of(st);
+                x[st] = run(f, test, T);
             }
             std::lock_guard<std::mutex> l(mu);
             raw[w].add(a);
-            for (int i = 0; i < C; ++i) {
-                a5[w][i].add(x5[i]);
-                for (int st = 0; st < 3; ++st) a6[w][st][i].add(x6[st][i]);
-            }
+            for (int st = 0; st < 3; ++st) got[w][st].add(x[st]);
         }
     };
     std::vector<std::thread> th;
@@ -185,17 +143,7 @@ int main(int c, char** v) {
         printf("\n[%s]\n", wn[w]);
         Score::head();
         raw[w].print("보정 없음");
-        char b[64];
-        for (int i : {0, C - 1}) {
-            snprintf(b, sizeof b, "v5 %ld", cp[i]);
-            a5[w][i].print(b);
-        }
-        for (int i = 0; i < C; ++i) {
-            snprintf(b, sizeof b, "v7 %ld", cp[i]);
-            a6[w][1][i].print(b);
-        }
-        a6[w][0][C - 1].print("v7 약");
-        a6[w][2][C - 1].print("v7 강");
+        for (int st = 0; st < 3; ++st) got[w][st].print(name[st]);
     }
     printf("%.1f초\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
 }

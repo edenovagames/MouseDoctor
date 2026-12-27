@@ -1,5 +1,5 @@
 """설정 창 검사와 캡처. 화면에 뜨지 않도록 run_hidden.py 로 실행한다:
-python -I run_hidden.py -- python tests/ui_check.py <출력폴더> [history.csv] [옛 실행 파일...]
+python -I run_hidden.py -- python tests/ui_check.py <출력폴더> [옛 실행 파일...]
 화면 언어는 환경 변수 MM_LANG=ko(처음 값), en 으로 정한다. 빨리 끝내려면 환경 변수 MM_PART=1, 2, 3 으로, 출력 폴더를 달리해 1초 간격으로 실행한다 (같은 순간에 시작하면 run_hidden.py 의 숨은 화면 이름이 겹쳐 서로의 창을 잡는다).
 """
 
@@ -25,8 +25,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 exe = os.path.join(root, os.environ.get("MM_EXE", "MouseDoctor.exe"))
 out = os.path.abspath(sys.argv[1])
 os.makedirs(out, exist_ok=True)
-seed = sys.argv[2] if len(sys.argv) > 2 else None
-olds = sys.argv[3:]
+olds = sys.argv[2:]
 PART = os.environ.get("MM_PART")
 LANG = {"ko": 0x12, "en": 0x09}[os.environ.get("MM_LANG", "ko")]
 FLAG = "--test" + (PART if PART in ("2", "3") else "")
@@ -74,8 +73,7 @@ def seedreg(**v):
             winreg.SetValueEx(k, n, 0, winreg.REG_DWORD, x)
 
 
-def batches(n=NEW):
-    return struct.unpack_from("<IIQi", open(os.path.join(data(n), "model.dat"), "rb").read())[2:]
+LEARNED = ("model.dat", "history.csv", "history-old.csv")  # 1.1.0 까지 휠을 배우느라 남기던 파일
 
 
 def shot(h, name):
@@ -202,16 +200,12 @@ try:
             subprocess.run(
                 ["reg", "delete", "HKCU\\Software\\" + NEW, "/f"], capture_output=True
             )  # 새 앱을 처음 쓰는 상태
-            if seed:
-                os.makedirs(data(OLD))
-                shutil.copy(seed, os.path.join(data(OLD), "history.csv"))
             q = subprocess.Popen([old, "--test", "--tray"])
             time.sleep(1.5)
             oh = oldwin()
             check("옛 앱 실행 중", oh)
             u.PostMessageW(oh, 0x111, 101, 0)
             time.sleep(0.3)
-            b0 = batches(OLD) if seed else None
             t = time.perf_counter()
             p, h = start("--tray")
             while not h and time.perf_counter() - t < 8:
@@ -221,8 +215,6 @@ try:
             check("옛 앱이 스스로 끝남", q.poll() == 0, q.poll())
             check("새 앱이 창 없이 시작", h and not u.IsWindowVisible(h))
             check("설정을 이어받음 (강도 '약')", reg("Strength") == 0, reg("Strength"))
-            if seed:
-                check("학습 결과를 이어받음", batches() == b0, batches(), b0)
             check(
                 "자동 실행이 새 이름으로 옮겨짐",
                 reg(OLD, RUN) is None and os.path.basename(exe) in (reg(NEW, RUN) or ""),
@@ -234,19 +226,15 @@ try:
             quit(p)
             clean()
         # 2. 첫 실행: 안내
-        if seed:
-            os.makedirs(data())
-            shutil.copy(seed, os.path.join(data(), "history.csv"))
+        os.makedirs(data())
+        for f in LEARNED:
+            open(os.path.join(data(), f), "w").close()
         seedreg(Theme=2)
         p, h = start()
         say("배율", K, (OX, OY), "창 안쪽", client(h), "보임", u.IsWindowVisible(h))
-        if seed:
-            check(
-                "시작할 때 학습하고 기록을 지움",
-                batches()[1] > 0 and not os.path.exists(os.path.join(data(), "history.csv")),
-                batches(),
-            )
-        for i in range(1, 6):
+        left = [f for f in LEARNED if os.path.exists(os.path.join(data(), f))]
+        check("예전 학습 파일을 지움", not left, left)
+        for i in range(1, 5):
             time.sleep(0.3)
             shot(h, f"dark-guide{i}.png")
             if i == 3:
@@ -309,10 +297,79 @@ try:
             d = ImageChops.difference(a, shot(h, None)).getbbox()
             check("홈에서 바로 가기: " + n, d is None, d)
         click(h, 100, Y[1])
-        click(h, 236 + 616 - 40, 129)
+        click(h, 236 + 616 - 40, 173)
         check("강도 '강'", reg("Strength") == 2)
-        click(h, 236 + 616 - 138, 129)
+        click(h, 236 + 616 - 138, 173)
         check("강도 '보통'", reg("Strength") == 1)
+        # 직접 전환: 버튼과 키 고르기, 방향 표시
+        taken = lambda vk=0x87: not (  # 앱이 그 키를 등록해 두었으면 여기서는 등록할 수 없다
+            u.RegisterHotKey(None, 9, 0x4000, vk) and u.UnregisterHotKey(None, 9)
+        )
+
+        def trig(downs):
+            click(h, 714, 173)
+            time.sleep(0.4)
+            [key(h, v) for v in [0x28] * downs + [0x0D]]
+            time.sleep(0.3)
+
+        turn = lambda: (time.sleep(0.2), u.PostMessageW(hook(), 0x312, 1, 0), time.sleep(0.2), reg("TurnShown"))[3]
+        click(h, 773, 129)
+        check("직접 전환으로 바꾸기", (reg("Manual"), reg("Trig"), reg("TrigKey")) == (1, 0, 0x70) and taken(0x70), reg("TrigKey"))
+        for th, tn in ((2, "dark"), (1, "light")):
+            cmd(h, 150 + th)
+            time.sleep(0.3)
+            shot(h, tn + "-manual.png")
+        check("방향을 바꾸면 위로", turn() == 1, reg("TurnShown"))
+        w = u.FindWindowW("MouseDoctorTurn", None)
+        check("  포인터 옆에 표시가 뜸", w and u.IsWindowVisible(w))
+        shot(w, "turn-up.png")
+        shot(h, "manual-up.png")
+        time.sleep(1.2)
+        check("  1초 뒤 사라짐", not u.IsWindowVisible(w))
+        check("다시 바꾸면 아래로", turn() == 2, reg("TurnShown"))
+        shot(w, "turn-down.png")
+        trig(2)
+        check("옆 버튼으로 고르기", reg("Trig") == 1, reg("Trig"))
+        trig(1)
+        shot(h, "key-wait.png")
+        key(h, 0x41)
+        shot(h, "key-refused.png")
+        check("글자 키는 받지 않음", (reg("Trig"), reg("TrigKey")) == (1, 0x70), reg("Trig"), reg("TrigKey"))
+        key(h, 0x1B)
+        key(h, 0x87)
+        check("Esc 로 그만두기", reg("Trig") == 1 and not taken(), reg("Trig"))
+        trig(1)
+        key(h, 0x87)
+        time.sleep(0.3)
+        check("키 고르기 (F24)", (reg("Trig"), reg("TrigKey")) == (0, 0x87) and taken(), reg("Trig"), reg("TrigKey"))
+        shot(h, "key-set.png")
+        trig(1)
+        check("고르는 동안은 키를 놓아줌", not taken())
+        key(h, 0x87)
+        time.sleep(0.3)
+        check("같은 키를 다시 고를 수 있음", reg("TrigKey") == 0x87 and taken())
+        cmd(h, 163)
+        time.sleep(0.2)
+        check("진단하는 동안은 쉼", not taken())
+        cmd(h, 164)
+        time.sleep(0.2)
+        check("  끝나면 다시 작동", taken())
+        cmd(h, 100)
+        check("보정을 끄면 키를 놓아줌", not taken())
+        cmd(h, 100)
+        trig(2)
+        click(h, 100, Y[5])
+        time.sleep(0.3)
+        shot(h, "manual-buttons.png")
+        click(h, 750, 229)
+        check("버튼 역할 화면에서 휠 화면으로 가기", not u.FindWindowW("#32768", None))
+        time.sleep(0.3)
+        shot(h, "manual-from-buttons.png")
+        click(h, 100, Y[0])
+        time.sleep(0.3)
+        shot(h, "manual-home.png")
+        cmd(h, 102)
+        check("트레이에서 강도를 고르면 자동으로", (reg("Manual"), reg("Strength")) == (0, 1) and not taken())
         click(h, 100, Y[4])
         mouse(h, 0x201, 300, 156)
         [mouse(h, 0x200, x, 156) for x in (400, 500, 700, 900)]
@@ -443,7 +500,7 @@ try:
         key(h, 9)
         [key(h, 9) for _ in range(8)]
         shot(h, "limit-key.png")
-        key(h, 9)
+        [key(h, 9) for _ in range(3)]
         shot(h, "focus.png")
         key(h, 0x20)
         check("키보드로 강도 '약' 고르기", reg("Strength") == 0, reg("Strength"))
@@ -451,17 +508,10 @@ try:
         [key(h, 9) for _ in range(10)]
         key(h, 0x27)
         check("키보드로 슬라이더 옮기기", reg("Sens") == 105, reg("Sens"))
-        # 6. 학습, 닫기, 다시 열기
-        b0 = batches()[1] if os.path.exists(os.path.join(data(), "model.dat")) else 0
+        # 6. 닫기, 다시 열기
         roll([i // 9 % 2 for i in range(520)], 0.004)
-        time.sleep(3.3)
-        u.PostMessageW(h, 0x8002, 0, 0)
-        time.sleep(0.4)
-        check(
-            "500칸을 더 배우고 기록을 지움",
-            batches()[1] == b0 + 1 and not os.path.exists(os.path.join(data(), "history.csv")),
-            batches(),
-        )
+        left = [f for f in LEARNED if os.path.exists(os.path.join(data(), f))]
+        check("휠을 굴린 기록을 남기지 않음", not left, left)
         u.PostMessageW(h, 0x10, 0, 0)
         time.sleep(0.4)
         check("닫으면 트레이로", p.poll() is None and not u.IsWindowVisible(h))
@@ -792,8 +842,12 @@ try:
         u.PostMessageW(h, 0x10, 0, 0)
         time.sleep(0.4)
         subprocess.run([exe, FLAG], timeout=5)
+        for _ in range(60):  # 다른 검사와 함께 돌면 늦게 열릴 수 있다
+            if u.IsWindowVisible(h):
+                break
+            time.sleep(0.05)
         time.sleep(0.5)
-        check("최대화한 채 닫았다 열어도 최대화", u.IsWindowVisible(h) and big(), inner())
+        check("최대화한 채 닫았다 열어도 최대화", u.IsWindowVisible(h) and big(), inner(), u.IsWindowVisible(h))
         u.ShowWindow(h, 6)
         time.sleep(0.4)
         u.ShowWindow(h, 9)

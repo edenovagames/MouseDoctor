@@ -162,6 +162,14 @@ static void roleMenu(int b) {
     popup(ID_MAP0 + b, m);
 }
 
+// 방향 전환 키 고르기
+static void trigMenu() {
+    HMENU m = CreatePopupMenu();
+    for (int i = 0; i < 3; ++i)
+        AppendMenuW(m, MF_STRING | (g_settings.trig == i ? MF_CHECKED : 0), ID_TRIG0 + i, T(kTrig[i]));
+    popup(ID_TRIG, m);
+}
+
 // 언어 이름은 늘 그 언어로 적는다. 모르는 언어로 바뀌어도 되돌릴 수 있다
 static void langMenu() {
     HMENU m = CreatePopupMenu();
@@ -186,9 +194,8 @@ static void saveLog() {
     auto ev = recent(-1);
     double t0 = ev.empty() ? 0 : ev[0].t;
     fprintf(fp,
-        "# v7 strength=%d first=%.2f second=%.2f start=%.0f learned=%llu fixed=%llu\nms,mouse,output\n",
-        g_strength.load(), g_turnRule.one[0], g_turnRule.two[0], g_turnRule.startWait,
-        g_learner.m.ticks, g_fixed.load());
+        "# v7 manual=%d strength=%d fixed=%llu\nms,mouse,output\n",
+        g_settings.manual, g_strength.load(), g_fixed.load());
     for (auto& e : ev) fprintf(fp, "%.1f,%d,%d\n", e.t - t0, e.in, e.out);
     fprintf(fp, "# clicks ms=%.0f drag=%d sens=%.2f accel=%d still=%d spike=%d\ngap_ms,second_press_ms\n",
         g_settings.click.ms, g_settings.click.drag, g_settings.scroll.sens, g_settings.scroll.accel,
@@ -203,11 +210,11 @@ static void saveLog() {
 }
 
 static void showUi() {
-    flushHistory();
+    fitClicks();
     // 예전 안내만 본 사람에게는 새 기능부터
     if (!g_guide) {
         DWORD seen = getDword(L"GuideSeen", 0);
-        if (seen < 2) setGuide(seen ? 4 : 1);
+        if (seen < 2) setGuide(seen ? 3 : 1);
     }
     // 안내를 다 본 뒤 진단을 마치지 않고 창을 닫았다
     if (!g_guide && !g_diag && getDword(L"DiagDue", 0)) diagOpen();
@@ -230,7 +237,20 @@ static void command(int id) {
     case ID_NORMAL:
     case ID_STRONG:
         g_strength = id - ID_WEAK;
-        applyRule();
+        g_settings.manual = false;
+        applySettings();
+        break;
+    case ID_MODE0:
+    case ID_MODE0 + 1:
+        g_settings.manual = id != ID_MODE0;
+        applySettings();
+        break;
+    case ID_TRIG: trigMenu(); return;
+    case ID_TRIG0: setCatch(true); return;
+    case ID_TRIG0 + 1:
+    case ID_TRIG0 + 2:
+        g_settings.trig = id - ID_TRIG0;
+        applySettings();
         break;
     case ID_AUTORUN: setAutorun(!autorunOn()); break;
     case ID_LOG: saveLog(); return;
@@ -266,7 +286,7 @@ static void command(int id) {
         g_wipe[id - ID_RESET0] = !g_wipe[id - ID_RESET0];
         InvalidateRect(g_wnd, nullptr, FALSE);
         return;
-    case ID_RESETGO:  // 횟수만 0으로. 설정, 학습 결과, 기준 시간을 정하는 클릭 표본은 남긴다
+    case ID_RESETGO:  // 횟수만 0으로. 설정, 기준 시간을 정하는 클릭 표본은 남긴다
         if (g_sheet != 3 || !(g_wipe[0] || g_wipe[1] || g_wipe[2])) return;
         if (g_wipe[0]) g_fixed = 0;
         if (g_wipe[1])
@@ -355,11 +375,14 @@ static void trayMenu() {
     HMENU m = CreatePopupMenu(), s = CreatePopupMenu();
     const wchar_t* names[] = {L"약", L"보통", L"강"};
     for (int i = 0; i < 3; ++i)
-        AppendMenuW(s, MF_STRING | (i == g_strength ? MF_CHECKED : 0), ID_WEAK + i, T(names[i]));
+        AppendMenuW(
+            s, MF_STRING | (!g_settings.manual && i == g_strength ? MF_CHECKED : 0), ID_WEAK + i, T(names[i]));
+    AppendMenuW(s, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(s, MF_STRING | (g_settings.manual ? MF_CHECKED : 0), ID_MODE0 + 1, T(L"직접 전환"));
     AppendMenuW(m, MF_STRING, ID_OPEN, T(L"마우스닥터 열기"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | (g_enabled ? MF_CHECKED : 0), ID_TOGGLE, T(L"마우스 보정"));
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)s, T(L"휠 튐 강도"));
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)s, T(L"휠 튐 보정"));
     AppendMenuW(m, MF_STRING | (autorunOn() ? MF_CHECKED : 0), ID_AUTORUN, T(L"Windows 시작 시 자동 실행"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, ID_EXIT, T(L"완전히 끝내기"));
@@ -380,7 +403,25 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         trayUpdate();
         return 0;
     }
+    // 방향을 바꿀 키를 기다리는 중
+    if (g_catch) {
+        if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+            if (int k = catchKey((int)wp)) {
+                g_settings.key = k;
+                g_settings.trig = 0;
+                setCatch(false);
+                saveAll();
+            }
+            return 0;
+        }
+        if (msg == WM_LBUTTONDOWN || msg == WM_CLOSE || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE))
+            setCatch(false);
+    }
     switch (msg) {
+    case WM_TURNED:
+        turnShow(wp ? 1 : -1);
+        if (g_page < 2 && IsWindowVisible(w)) InvalidateRect(w, nullptr, FALSE);
+        return 0;
     case WM_CREATE: {
         g_wnd = w;
         g_dpi = g_testDpi ? g_testDpi : GetDpiForWindow(w);
@@ -477,11 +518,13 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wp == TIMER_COPIED) {
             KillTimer(w, TIMER_COPIED);
             InvalidateRect(w, nullptr, FALSE);
-        } else if (wp == TIMER_TRAY)
+        } else if (wp == TIMER_TURN)
+            turnTick();
+        else if (wp == TIMER_TRAY)
             trayUpdate();
         else if (wp == TIMER_SAVE) {
             static int n;
-            flushHistory();
+            fitClicks();
             if (++n % 10 == 0) saveAll();
             if (g_page == 1) InvalidateRect(w, nullptr, FALSE);
         }
@@ -530,13 +573,13 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ENDSESSION:
         if (wp) {
-            flushHistory();
+            fitClicks();
             saveAll();
         }
         return 0;
     case WM_DESTROY: {
         stopScene();
-        flushHistory();
+        fitClicks();
         saveAll();
         auto n = trayData();
         Shell_NotifyIconW(NIM_DELETE, &n);

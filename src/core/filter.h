@@ -4,7 +4,8 @@
 //  대부분 진짜 전환이므로 새 방향으로 한 칸 그대로 움직인다.
 //    멀쩡한 마우스처럼 전환일 확률 p 가 아주 높으면 첫 칸부터 움직이고, 강도 '강'은 둘째 칸도 p 만큼만 움직인다(amount).
 //  반대로 3칸 이어지면 전환이 확실하다. 그동안 못 움직인 만큼은 다음 칸들에 kRepay 씩만 얹어 돌려준다. 한꺼번에
-//  내보내지 않으므로 순간 가속이 없다. 확률은 learner.h 가 사용 기록에서 배운다.
+//  내보내지 않으므로 순간 가속이 없다. 확률은 실제 기록에서 구한 고정값으로 어림한다
+//  (마우스마다 따로 배워도 나아지지 않았다. docs/ALGORITHM.md).
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -18,12 +19,20 @@ struct TurnClue {
 
 struct TurnRule {
     static constexpr int N1 = 6, N2 = 4;
-    // 첫 반대 칸: 상수, before, pace, last, pause, 방향. 처음 값은 실제 기록에서 구했다
+    // 첫 반대 칸: 상수, before, pace, last, pause, 방향. 실제 기록에서 구했다
     double one[N1] = {.247, .186, .147, .156, .257, -.214};
     double two[N2] = {2.124, .467, .321, -.278};  // 둘째 반대 칸: 상수, before, pace, gap
     double care = 1;  // 튐을 얼마나 더 꺼릴지
     double three = 0;  // 3칸 이상일 때 필요한 유지 시간(ms)
-    double startWait = 80;  // 쉬었다가 반대로 시작할 때 확인하는 시간(ms)
+
+    // 강도: 0 약 1 보통 2 강
+    static TurnRule of(int strength) {
+        static constexpr double kCare[3] = {.6, 1, 3};
+        TurnRule r;
+        r.care = kCare[strength];
+        if (strength == 2) r.three = 120;
+        return r;
+    }
 
     static double norm(double ms, double mean, double sd) { return (std::log(ms + 3) - mean) / sd; }
 
@@ -62,7 +71,7 @@ struct TurnRule {
     }
 };
 
-// 최근 한 번의 손놀림. 필터와 학습기가 같은 값을 쓰도록 공유한다
+// 최근 한 번의 손놀림
 struct Stroke {
     static constexpr double kPause = 130, kMax = 800;
     double sum = 0, last = kMax, pause = kMax;
@@ -113,8 +122,6 @@ public:
         clear();
     }
 
-    double deadline() const { return deadline_; }
-
     FilterAction onTick(double t, int s) {
         double gap = t - last_;
         last_ = t;
@@ -131,20 +138,7 @@ public:
         }
         // 쉬었다가 반대로 시작
         if (gap >= kIdle) {
-            clear();
-            if (rule.startWait <= 0) {
-                turn(2, 0);
-                return go();
-            }
-            held_ = moves_ = 1;
-            first_ = t;
-            deadline_ = t + rule.startWait;
-            return {};
-        }
-        // 확인하는 동안 같은 방향이 한 번 더 왔다
-        if (deadline_ > 0) {
-            if (gap < kSame) return {};
-            turn(1, 1);
+            turn(2, 0);
             return go();
         }
         // 쉬었다 시작한 방향이 틀렸다: 바로 되돌린다
@@ -175,14 +169,6 @@ public:
         return {false, x < 0 ? s : 0, std::abs(x)};
     }
 
-    // 쉬었다가 반대로 시작한 뒤 원래 방향 신호가 없었다: 진짜 새 스크롤이다
-    int onTimeout() {
-        deadline_ = 0;
-        if (!held_) return 0;
-        turn(2, 0);
-        return dir_;
-    }
-
     // 전환일 확률이 p 일 때 움직일 양(- 새 방향). 튐일 때의 오차 k(1-x)^2 와 전환일 때의 오차 (1+x)^2 의 기댓값을 가장
     // 작게 하는 x 다. 가던 쪽(+)으로는 밀지 않고, 너무 작은 움직임은 떨림으로 보이므로 내보내지 않는다
     static double amount(double p, double k) {
@@ -201,13 +187,13 @@ private:
     int unsure_ = 0;  // 쉬었다 시작한 방향이 확인되기까지 남은 칸
     bool blip_ = false;
     // sent_: 반대 신호가 이어지는 동안 내보낸 합(- 새 방향), p_: 첫 반대 칸의 전환 확률, owed_: 돌려줄 양
-    double first_ = 0, last_ = -1e9, deadline_ = 0, sent_ = 0, p_ = 0, owed_ = 0;
+    double first_ = 0, last_ = -1e9, sent_ = 0, p_ = 0, owed_ = 0;
     TurnClue clue_;
     Stroke stroke_;
 
     void clear() {
         held_ = moves_ = 0;
-        deadline_ = sent_ = 0;
+        sent_ = 0;
         p_ = .5;
     }
 
@@ -231,5 +217,53 @@ private:
         double x = std::min(kRepay, owed_);
         owed_ -= x;
         return {true, 0, 1 + x};
+    }
+};
+
+// '직접 전환': 방향을 추측하지 않는다. flip() 을 부르기 전에는 반대 신호를 모두 버린다
+class WheelLock {
+public:
+    int dir = -1;  // 지금 방향. 처음에는 아래로
+    unsigned long long suppressed = 0;
+
+    void reset() {
+        dir = -1;
+        clear();
+    }
+
+    void flip() {
+        dir = -dir;
+        clear();
+    }
+
+    FilterAction onTick(double t, int s) {
+        const double gap = t - last_;
+        last_ = t;
+        if (gap >= WheelFilter::kIdle) clear();
+        if (s != dir) {
+            ++held_;
+            lost_ += gap >= WheelFilter::kSame;
+            return {};
+        }
+        // 한두 칸 만에 돌아왔으면 튐이다. 그만큼 덜 움직인 양을 자동 방식처럼 나눠 돌려준다. 더 길면 버튼을 누르지 않고
+        // 반대로 굴린 것이다
+        if (held_ && held_ <= 2) {
+            suppressed += held_;
+            owed_ = std::min(WheelFilter::kMost, owed_ + lost_);
+        }
+        held_ = 0;
+        lost_ = 0;
+        const double x = std::min(WheelFilter::kRepay, owed_);
+        owed_ -= x;
+        return {true, 0, 1 + x};
+    }
+
+private:
+    int held_ = 0;
+    double last_ = -1e9, lost_ = 0, owed_ = 0;
+
+    void clear() {
+        held_ = 0;
+        lost_ = owed_ = 0;
     }
 };

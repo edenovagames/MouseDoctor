@@ -1,4 +1,4 @@
-// 레지스트리 설정, 휠 기록과 학습 결과, 자동 실행, 예전 이름의 설정 이어받기 (main.cpp 에 포함되는 파일)
+// 레지스트리 설정, 저장 폴더, 자동 실행, 예전 이름의 설정 이어받기 (main.cpp 에 포함되는 파일)
 #pragma once
 // ---------- 설정 저장 ----------
 // 검사용 저장 공간의 이름 끝: --test 는 -Test, --test2, 3 은 -Test2, 3 (여러 검사를 동시에 돌릴 때)
@@ -42,6 +42,9 @@ static void saveAll() {
     setDword(L"Sens", (DWORD)std::lround(c.scroll.sens * 100));
     setDword(L"Accel", (DWORD)(c.scroll.accel + 5));
     setDword(L"Whole", c.scroll.whole);
+    setDword(L"Manual", c.manual);
+    setDword(L"Trig", (DWORD)c.trig);
+    setDword(L"TrigKey", (DWORD)c.key);
     setDword(L"Click", c.click.on);
     setDword(L"ClickAuto", c.clickAuto);
     setDword(L"ClickMs", (DWORD)c.clickMs);
@@ -73,6 +76,9 @@ static void loadAll() {
     c.scroll.sens = in(L"Sens", 100, 25, 400) / 100.;
     c.scroll.accel = in(L"Accel", 5, 0, 10) - 5;
     c.scroll.whole = in(L"Whole", 0, 0, 1) != 0;
+    c.manual = in(L"Manual", 0, 0, 1) != 0;
+    c.key = in(L"TrigKey", VK_F1, 1, 0xFFF);
+    c.trig = in(L"Trig", 0, 0, 2);
     c.click.on = in(L"Click", 1, 0, 1) != 0;
     c.clickAuto = in(L"ClickAuto", 1, 0, 1) != 0;
     c.clickMs = in(L"ClickMs", 50, ClickFilter::kMinMs, ClickFilter::kMaxMs);
@@ -99,7 +105,7 @@ static void loadAll() {
     setLang((int)getDword(L"Lang", 0));
     DWORD ver = getDword(L"AlgoVer", 1);
     if (ver < 2) setDword(L"Strength", 1);
-    // 이전 알고리즘의 학습값 정리
+    // 이전 알고리즘의 값 정리
     if (ver < 3) {
         setDword(L"AlgoVer", 3);
         for (auto* n : {L"NoiseE4", L"CleanRun", L"ErrMid", L"ErrAfter", L"ErrStart"})
@@ -115,12 +121,7 @@ static void loadAll() {
         g_ptrFixed = f;
 }
 
-// ---------- 휠 기록 누적과 학습 (UI 스레드) ----------
-//  1분마다 새 기록(칸 간격과 방향만)을 모으고, 500칸이 쌓이고 휠이 쉬고 있을 때 한 번에 배운 뒤 기록을 지운다.
-//  남는 것은 크기가 고정된 model.dat(약 17KB) 뿐이다. 어떤 프로그램에서 굴렸는지는 기록하지 않는다.
-static WheelLearner g_learner;
-static std::vector<RawTick> g_pending;  // 아직 배우지 않은 기록 (history.csv 와 같은 내용)
-
+// ---------- 저장 폴더 ----------
 static std::wstring dataDir() {
     wchar_t d[MAX_PATH];
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, d))) return L"";
@@ -129,11 +130,12 @@ static std::wstring dataDir() {
     return r;
 }
 
-static void applyRule() {
-    g_turnRule = g_learner.rule(g_strength);
-    if (!g_hookWnd) return;
-    auto* copy = new TurnRule(g_turnRule);
-    if (!PostMessageW(g_hookWnd, WM_SETTINGS, 0, (LPARAM)copy)) delete copy;
+// 1.1.0 까지 휠을 배우느라 남긴 파일을 지운다
+static void dropLearned() {
+    const std::wstring d = dataDir();
+    if (d.empty()) return;
+    for (auto* n : {L"\\model.dat", L"\\model.tmp", L"\\history.csv", L"\\history-old.csv"})
+        DeleteFileW((d + n).c_str());
 }
 
 static void applySettings() {
@@ -151,75 +153,12 @@ static void applySettings() {
     }
     if (!g_hookWnd) return;
     auto* copy = new Settings(c);
-    if (!PostMessageW(g_hookWnd, WM_SETTINGS, 1, (LPARAM)copy)) delete copy;
+    copy->manual &= !g_pause;
+    if (!PostMessageW(g_hookWnd, WM_SETTINGS, 0, (LPARAM)copy)) delete copy;
 }
 
-static void learnNow() {
-    if ((int)g_pending.size() < WheelLearner::kBatch) return;
-    g_learner.learn(g_pending);
-    g_pending.clear();
-    g_pending.shrink_to_fit();
-    std::wstring d = dataDir(), tmp = d + L"\\model.tmp";
-    FILE* f = nullptr;
-    // 저장하지 못하면 기록을 남겨 두었다가 다음 실행 때 다시 배운다
-    if (_wfopen_s(&f, tmp.c_str(), L"wb") || !f) return;
-    bool ok = fwrite(&g_learner.m, sizeof(WheelModel), 1, f) == 1;
-    ok = fclose(f) == 0 && ok;
-    if (!ok ||
-        !MoveFileExW(tmp.c_str(), (d + L"\\model.dat").c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return;
-    for (auto* n : {L"\\history.csv", L"\\history-old.csv"}) DeleteFileW((d + n).c_str());
-}
-
-static void loadHistory() {
-    std::wstring d = dataDir();
-    FILE* f = nullptr;
-    if (!_wfopen_s(&f, (d + L"\\model.dat").c_str(), L"rb") && f) {
-        std::vector<char> b(sizeof(WheelModel) + 1);
-        g_learner.m.load(b.data(), fread(b.data(), 1, b.size(), f));
-        fclose(f);
-    }
-    for (auto* n : {L"\\history-old.csv", L"\\history.csv"}) {
-        f = nullptr;
-        if (_wfopen_s(&f, (d + n).c_str(), L"r") || !f) continue;
-        char b[64];
-        double gap;
-        int s;
-        while (fgets(b, sizeof b, f))
-            if (sscanf_s(b, "%lf,%d", &gap, &s) == 2 && gap >= 0 && (s == 1 || s == -1))
-                g_pending.push_back({(float)gap, s});
-        fclose(f);
-    }
-    learnNow();
-}
-
-static void flushHistory() {
-    static unsigned saved = 0;
-    static double last = -1;
-    unsigned h = g_head.load(std::memory_order_acquire);
-    if (h != saved) {
-        if (h - saved > kRing - 64) {
-            saved = h - (kRing - 64);
-            last = -1;
-        }
-        // 저장하지 못해도 학습과 보정은 계속한다
-        FILE* f = nullptr;
-        _wfopen_s(&f, (dataDir() + L"\\history.csv").c_str(), L"a");
-        for (; saved != h; ++saved) {
-            Ev e = g_ring[saved % kRing];
-            if (!e.in || !e.learn) continue;
-            double gap = last < 0 ? 99999 : std::min(99999.0, e.t - last);
-            last = e.t;
-            g_pending.push_back({(float)gap, e.in});
-            if (f) fprintf(f, "%.1f,%d\n", gap, e.in);
-        }
-        if (f) fclose(f);
-    }
-    if ((int)g_pending.size() >= WheelLearner::kBatch &&
-        (nowMs() - last > 3000 || g_pending.size() > 4 * WheelLearner::kBatch)) {
-        learnNow();
-        applyRule();
-    }
+// 클릭을 새로 쟀으면 기준 시간을 다시 맞춘다
+static void fitClicks() {
     static unsigned seen = 0;
     unsigned n = g_sampleHead;
     if (n != seen) {
@@ -256,7 +195,7 @@ static void setAutorun(bool on) {
     RegDeleteKeyValueW(HKEY_CURRENT_USER, kApproved, runName());
 }
 
-// 예전 이름의 설정, 학습 결과, 자동 실행 상태를 한 번만 이어받는다. 원본은 지우지 않는다
+// 예전 이름의 설정과 자동 실행 상태를 한 번만 이어받는다. 원본은 지우지 않는다
 static void migrate() {
     HKEY from = nullptr, to;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, regKey(), 0, KEY_READ, &to) == ERROR_SUCCESS) {
@@ -270,9 +209,6 @@ static void migrate() {
             from = nullptr;
     }
     if (!from) return;
-    std::wstring d = dataDir(), o = d.substr(0, d.rfind(L'\\') + 1) + old;
-    for (auto* n : {L"\\model.dat", L"\\history.csv", L"\\history-old.csv"})
-        CopyFileW((o + n).c_str(), (d + n).c_str(), TRUE);
     BYTE b[64];
     DWORD cb = sizeof b;
     if (RegGetValueW(HKEY_CURRENT_USER, kRun, old.c_str(), RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS) {

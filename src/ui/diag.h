@@ -128,7 +128,7 @@ static void diagJudge(bool skipped) {
         return;
     }
     if (g_exam.cur == D_WHEEL) {
-        WheelAdvice a = wheelAdvice(g_exam.wheel, 2, g_learner);
+        WheelAdvice a = wheelAdvice(g_exam.wheel, 2);
         if (g_exam.fine > a.ticks / 2) {
             r.what = L"아주 잘게 신호를 보내는 휠입니다.";
             r.set = L"이런 휠에는 휠 튐 보정이 적용되지 않습니다.";
@@ -141,8 +141,10 @@ static void diagJudge(bool skipped) {
             return;
         }
         r.what = say(L"%d칸 중 %d칸이 반대로 튀었습니다.", a.ticks, a.bad);
-        r.set = say(a.bad * 10 >= a.ticks ? L"보정 강도 '%s'. 튐이 심해 조금 남을 수 있습니다." : L"보정 강도 '%s'",
-            T(a.strength == 2 ? L"강" : L"보통"));
+        r.set = c.manual ? std::wstring(L"'직접 전환'을 그대로 씁니다.")
+                         : say(a.bad * 10 >= a.ticks ? L"보정 강도 '%s'. 그래도 튀면 '직접 전환'을 써 보세요."
+                                                     : L"보정 강도 '%s'",
+                               T(a.strength == 2 ? L"강" : L"보통"));
         g_exam.nextStrength = a.strength;
     } else if (g_exam.cur == D_CLICK) {
         int n = 0, bad = 0;
@@ -227,6 +229,11 @@ static bool sameSettings(const Settings& a, const Settings& b) {
 
 static void setDiag(int step) {
     g_diag = step;
+    // 재는 동안은 위아래로 굴려야 하므로 직접 전환을 쉰다
+    if (const int p = step ? g_pause | PAUSE_DIAG : g_pause & ~PAUSE_DIAG; p != g_pause) {
+        g_pause = p;
+        applySettings();
+    }
     g_watch = false;
     g_hot = g_down = 0;
     g_focusVis = false;
@@ -276,7 +283,6 @@ static void diagNext(int from) {
     if (g_exam.woke) g_enabled = true;
     g_exam.changed = g_exam.woke || g_strength != g_exam.strength || !sameSettings(g_settings, g_exam.before);
     applySettings();
-    applyRule();
     setDword(L"DiagSeen", 1);
     setDword(L"DiagDue", 0);
     saveAll();
@@ -318,7 +324,6 @@ static bool diagCommand(int id) {
         if (g_diag == 3) {
             diagRestore();
             applySettings();
-            applyRule();
             saveAll();
             diagOpen(true);
             trayUpdate();
@@ -453,7 +458,7 @@ static void diagTick() {
                 d.wheelAt != h; ++d.wheelAt) {
                 Ev e = g_ring[d.wheelAt % kRing];
                 if (!e.in || w.done()) continue;
-                d.fine += !e.learn;
+                d.fine += e.fine;
                 if (!w.add(e.t, e.in))
                     hint(d.phase ? L"반대로 굴리고 있습니다. 위로 굴려 주세요."
                                  : L"반대로 굴리고 있습니다. 아래로 굴려 주세요.");
@@ -483,7 +488,7 @@ static void diagTick() {
             for (h = g_head.load(std::memory_order_acquire), d.wheelAt = std::max(d.wheelAt, h > kRing ? h - kRing : 0);
                 d.wheelAt != h; ++d.wheelAt) {
                 Ev e = g_ring[d.wheelAt % kRing];
-                if (e.in && !e.learn) {
+                if (e.in && e.fine) {
                     ++d.fine;
                     continue;
                 }

@@ -30,7 +30,8 @@ MouseDoctor fixes them in software, for free.
 
 | What happens | What fixes it | At first |
 |:--|:--|:-:|
-| 🔃 You scroll down and the page **jumps up** | **Wheel jump fix** learns how your wheel behaves | On |
+| 🔃 You scroll down and the page **jumps up** | **Wheel jump fix** filters out the false signals | On |
+| ↕️ The wheel is **so worn that it still jumps** | **Manual** wheel fix: the direction changes only when you press a key | Off |
 | 🖱️ One click **counts as two** | **Double-click fix**, with an automatic or manual limit (0.006–0.120 s) | On |
 | ✋ Dragged items **drop midway** | **Dropped drag fix** bridges short breaks | Off |
 | 🎯 The pointer **shakes or leaps** | **Pointer shake fix** | Off |
@@ -45,6 +46,14 @@ MouseDoctor fixes them in software, for free.
 
 **Red** marks the false signals your mouse sends. **Green** is the scrolling you actually get. Both are drawn live while you scroll.
 
+## Still jumping? Take over the direction
+
+<div align="center">
+<img src="docs/images/manual.en.gif" width="800" alt="Manual wheel fix. The wheel keeps sending false signals, but the page only turns around when F1 is pressed">
+</div>
+
+Choose **Manual** on the Wheel jump fix page. However badly the wheel jumps, the page keeps going one way until you press <kbd>F1</kbd>. An arrow by the pointer shows the new direction for a moment. You can pick another key or a side button instead.
+
 ## Not sure what's wrong? Run the diagnosis
 
 <div align="center">
@@ -56,10 +65,10 @@ Tick what bothers you, then scroll and click as asked. MouseDoctor picks the set
 ## Make it yours
 
 <div align="center">
-<img src="docs/images/tour.en.gif" width="800" alt="Home screen, scroll speed, light and dark themes, and switching the language">
+<img src="docs/images/tour.en.gif" width="800" alt="Home screen, scroll speed and acceleration, and giving a button a new role">
 </div>
 
-Everything is on one screen, in a light or dark theme, in English or Korean.
+The home screen shows every fix at a glance. From there you can set the scroll speed or give a button a new role. Light and dark themes and the language (English or Korean) are in **Settings**.
 
 ## Install in a minute
 
@@ -84,7 +93,7 @@ flowchart LR
     D -- Yes --> F[Real change of direction<br>Follows from the 2nd notch]
 ```
 
-One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and follows the new direction as soon as a second one arrives. The more you scroll, the better it learns your wheel. If your wheel rarely jumps, even the first notch goes straight through. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
+One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and follows the new direction as soon as a second one arrives. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
 
 ## Good to know
 
@@ -92,7 +101,7 @@ One reversed signal could be a fault, or you changing your mind. MouseDoctor ign
 <summary><b>Is my data sent anywhere?</b></summary>
 <br>
 
-No. MouseDoctor has no network code. It keeps only the timing and direction of wheel notches and the timing of recent quick clicks, on your PC. Wheel records are deleted once they have been learned from. The website and Discord links open in your browser.
+No. MouseDoctor has no network code. It keeps your settings, the fix counts and the timing of recent quick clicks, on your PC. Wheel movements are not stored, unless you save a diagnostic log yourself. The direction key is registered with Windows as a shortcut, so MouseDoctor does not see your other keys. The website and Discord links open in your browser.
 
 </details>
 
@@ -101,7 +110,7 @@ No. MouseDoctor has no network code. It keeps only the timing and direction of w
 <br>
 
 - A button that sends no signal at all.
-- Very severe wheel faults may still show through. Try cleaning or repairing the wheel.
+- Very severe wheel faults may still show through. Try the Manual wheel fix, or clean the wheel.
 - If you reverse direction mid-scroll, the first notch is ignored on a wheel that jumps.
 - Games that read the mouse directly (Raw Input) may not be affected.
 - It does not work while a window running as administrator is active. This is a Windows security rule.

@@ -6,15 +6,15 @@ src/
   main.cpp        시작과 종료. app/ 과 ui/ 를 순서대로 포함해 한 번에 컴파일한다
   version.h       이름과 버전 번호
   core/           보정 판단. Windows 와 무관한 순수 계산이라 tests/ 에서 그대로 쓴다
-    filter.h        휠 튐 보정
-    learner.h       휠 기록에서 배우기
+    filter.h        휠 튐 보정(자동, 직접 전환)
     mouse.h         클릭, 드래그, 포인터, 스크롤 양
     diagnose.h      마우스 진단의 재는 규칙과 설정 고르기
   app/            Windows 와 만나는 부분
     state.h         공용 상수, 설정, 최근 신호
-    storage.h       레지스트리, 학습 결과 파일, 자동 실행
+    storage.h       레지스트리, 저장 폴더, 자동 실행
     hook.h          마우스 신호를 받고 바꿔 내보내기
     tray.h          트레이 아이콘
+    turn.h          직접 전환의 방향 표시와 키 고르기
     window.h        설정 창과 명령
   ui/             화면 (Direct2D 로 직접 그린다)
     draw.h          색과 그리기 도구. 설치 프로그램도 함께 쓴다
@@ -35,7 +35,7 @@ docs/make_gifs.py README 의 GIF 만들기
 ## 스레드
 - **훅 스레드:** 마우스 신호를 받아 `core/`로 판단합니다. 여기서 오래 걸리면 마우스가 느려지므로 파일이나 레지스트리를 건드리지 않습니다.
 - **내보내기 스레드:** 보정 출력은 여기서만 보냅니다. 훅 스레드에서 `SendInput`을 부르면 마우스가 약 300ms씩 멈춥니다.
-- **UI 스레드:** 트레이, 설정 창, 저장과 학습. 설정은 이 스레드가 갖고 훅 스레드에는 복사본을 보냅니다.
+- **UI 스레드:** 트레이, 설정 창, 저장. 설정은 이 스레드가 갖고 훅 스레드에는 복사본을 보냅니다.
 - **배경 스레드:** 창을 보고 있을 때만 배경을 그립니다.
 
 ## 빌드
@@ -61,7 +61,7 @@ docs/make_gifs.py README 의 GIF 만들기
 | 휠 기록 재생 | `tests\obj\replay.exe tests\data\sample.txt` |
 | 대량 시뮬레이션 | `tests\obj\simulate.exe tests\data\sample.txt 200` |
 | 실제 입력 경로 | `python tests/e2e.py`, `python tests/e2e_mouse.py` |
-| 화면 | `python tests/ui_check.py <출력폴더> [history.csv] [옛 실행 파일...]` |
+| 화면 | `python tests/ui_check.py <출력폴더> [옛 실행 파일...]` |
 | 번역 표 | `python tests/lang_check.py` |
 | 설치와 제거 | `python tests/setup_check.py <출력폴더>` |
 
@@ -80,4 +80,4 @@ docs/make_gifs.py README 의 GIF 만들기
 새 오픈소스를 넣으면 전문을 `src/licenses`에 두고 앱의 라이선스 창과 README 두 개(영어, 한국어)에 함께 적습니다.
 
 ## 예전 이름에서 넘어오기
-이 앱은 WheelFix → MouseMend → 마우스닥터로 이름이 바뀌었습니다. 버전은 마우스닥터 1.0.0부터 새로 셉니다. `MouseDoctor.exe`를 처음 실행하면 실행 중인 예전 앱을 끝내고 설정, 학습 결과, 자동 실행 상태를 한 번 이어받습니다. 마우스닥터가 켜져 있으면 예전 앱은 켜지지 않아 이중으로 보정되지 않습니다. 이어받은 뒤에는 예전 실행 파일과 `HKCU\Software`, `%LOCALAPPDATA%`의 `MouseMend`, `WheelFix`를 지워도 됩니다.
+이 앱은 WheelFix → MouseMend → 마우스닥터로 이름이 바뀌었습니다. 버전은 마우스닥터 1.0.0부터 새로 셉니다. `MouseDoctor.exe`를 처음 실행하면 실행 중인 예전 앱을 끝내고 설정과 자동 실행 상태를 한 번 이어받습니다. 마우스닥터가 켜져 있으면 예전 앱은 켜지지 않아 이중으로 보정되지 않습니다. 이어받은 뒤에는 예전 실행 파일과 `HKCU\Software`, `%LOCALAPPDATA%`의 `MouseMend`, `WheelFix`를 지워도 됩니다.

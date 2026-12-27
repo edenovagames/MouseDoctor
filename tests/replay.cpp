@@ -1,6 +1,5 @@
-// 휠 기록을 시간 순서대로 다시 흘려 본다. 500칸마다 배우고, 항상 "아직 배우지 않은" 다음 구간에서 잰다.
+// 휠 기록을 시간 순서대로 다시 흘려 채점한다.  replay.exe 기록파일
 #include "score.h"
-#include <chrono>
 
 struct Rec {
     double t;
@@ -18,64 +17,26 @@ static std::vector<Rec> load(const char* f) {
     return r;
 }
 
-template <class F, class L, class T>
-static void run(const char* name, const std::vector<Rec>& d, int st, double carry, bool learn) {
-    L l;
-    F f;
-    f.rule = l.rule(st);
-    set(f, carry);
-    std::vector<T> b;
+template <class F>
+static void run(const char* name, const std::vector<Rec>& d, F f) {
     Judge j;
-    Score half;
     double last = -1e9;
-    for (size_t i = 0; i < d.size(); ++i) {
-        auto& k = d[i];
-        if (i == d.size() / 2) {
-            half = j.m;
-            j.m = {};
-        }
-        if (learn && (int)b.size() >= L::kBatch && k.t - last >= 800) {
-            l.learn(b);
-            b.clear();
-            f.rule = l.rule(st);
-        }
+    for (auto& k : d) {
         feed(f, j, k.t, k.t - last, k.s, k.truth);
-        b.push_back({(float)std::min(99999., k.t - last), k.s});
         last = k.t;
     }
-    Score all = half;
-    all.add(j.m);
-    all.print(name);
-    j.m.print("  뒤쪽 절반");
+    j.m.print(name);
 }
 
 int main(int c, char** v) {
     if (c < 2) return puts("replay.exe data.txt"), 1;
     auto d = load(v[1]);
     Score::head();
-    {
-        Raw f;
-        Judge j;
-        double last = -1e9;
-        for (auto& k : d) {
-            feed(f, j, k.t, k.t - last, k.s, k.truth);
-            last = k.t;
-        }
-        j.m.print("보정 없음");
+    run("보정 없음", d, Raw());
+    const char* name[] = {"약", "보통", "강"};
+    for (int st = 0; st < 3; ++st) {
+        WheelFilter f;
+        f.rule = TurnRule::of(st);
+        run(name[st], d, f);
     }
-    // v5 는 이어 가기 10% 로 견준다
-    run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 보통", d, 1, .1, true);
-    run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 강", d, 2, .1, true);
-    run<WheelFilter, WheelLearner, RawTick>("v7 보통", d, 1, 0, true);
-    run<WheelFilter, WheelLearner, RawTick>("v7 학습 안 함", d, 1, 0, false);
-    run<WheelFilter, WheelLearner, RawTick>("v7 약", d, 0, 0, true);
-    run<WheelFilter, WheelLearner, RawTick>("v7 강", d, 2, 0, true);
-    WheelLearner l;
-    for (int i = 0; i < WheelModel::kCap; ++i)
-        l.m.put({{200, 40, 40, 300, i % 2 ? 30.f : 0.f, i % 3 ? 1 : -1}, i % 5 != 0});
-    auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < 20; ++i) l.rule(1);
-    printf("기준 계산 %.2fms, 모델 %zu바이트\n",
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 20,
-        sizeof(WheelModel));
 }

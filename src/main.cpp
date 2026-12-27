@@ -15,12 +15,13 @@
 #include <atomic>
 #include <string>
 #include <vector>
-#include "core/learner.h"
+#include "core/filter.h"
 #include "core/mouse.h"
 #include "app/state.h"
 #include "app/storage.h"
 #include "app/hook.h"
 #include "app/tray.h"
+#include "app/turn.h"
 #include "app/window.h"
 
 // 이미 실행 중인 것이 있으면 이어받는다. false = 이 프로그램은 끝내야 한다
@@ -87,8 +88,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     migrate();
     loadAll();
     initAutorun();
-    loadHistory();
-    applyRule();
+    dropLearned();
     applySettings();
     g_iconOn = (HICON)LoadImageW(
         inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
