@@ -1,6 +1,6 @@
 // 대량 시뮬레이션: 휠 기록을 쉰 구간(0.8초) 단위 조각으로 나눠
 // 무작위로 이어 붙이고 간격을 흔들어 가상의 스크롤을 만든다.
-//   학습에 쓰는 조각과 시험하는 조각은 겹치지 않는다(5토막 교차 검증).  simulate.exe 기록파일 [반복 수] [이어 가기 %]
+//   학습에 쓰는 조각과 시험하는 조각은 겹치지 않는다(5토막 교차 검증).  simulate.exe 기록파일 [반복 수] [v5 의 이어 가기 %]
 #include "score.h"
 #include <atomic>
 #include <chrono>
@@ -113,7 +113,7 @@ int main(int c, char** v) {
     if (c < 2) return 1;
     Pool all = load(v[1]);
     int reps = c > 2 ? atoi(v[2]) : 20;
-    const double carry = (c > 3 ? atoi(v[3]) : 30) / 100.;
+    const double carry = (c > 3 ? atoi(v[3]) : 10) / 100.;
     const double wear[W] = {0, .4, 1, 2, 4};
     const char* wn[W] = {"튐 없는 새 마우스", "튐이 가끔 (기록의 0.4배)", "기록할 때 수준", "튐 2배", "튐 4배"};
     std::mutex mu;
@@ -191,11 +191,11 @@ int main(int c, char** v) {
             a5[w][i].print(b);
         }
         for (int i = 0; i < C; ++i) {
-            snprintf(b, sizeof b, "v6 %ld", cp[i]);
+            snprintf(b, sizeof b, "v7 %ld", cp[i]);
             a6[w][1][i].print(b);
         }
-        a6[w][0][C - 1].print("v6 약");
-        a6[w][2][C - 1].print("v6 강");
+        a6[w][0][C - 1].print("v7 약");
+        a6[w][2][C - 1].print("v7 강");
     }
     printf("%.1f초\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
 }

@@ -42,7 +42,6 @@ static void saveAll() {
     setDword(L"Sens", (DWORD)std::lround(c.scroll.sens * 100));
     setDword(L"Accel", (DWORD)(c.scroll.accel + 5));
     setDword(L"Whole", c.scroll.whole);
-    setDword(L"Carry", (DWORD)c.carry);
     setDword(L"Click", c.click.on);
     setDword(L"ClickAuto", c.clickAuto);
     setDword(L"ClickMs", (DWORD)c.clickMs);
@@ -74,7 +73,6 @@ static void loadAll() {
     c.scroll.sens = in(L"Sens", 100, 25, 400) / 100.;
     c.scroll.accel = in(L"Accel", 5, 0, 10) - 5;
     c.scroll.whole = in(L"Whole", 0, 0, 1) != 0;
-    c.carry = in(L"Carry", 10, 0, 100);
     c.click.on = in(L"Click", 1, 0, 1) != 0;
     c.clickAuto = in(L"ClickAuto", 1, 0, 1) != 0;
     c.clickMs = in(L"ClickMs", 50, ClickFilter::kMinMs, ClickFilter::kMaxMs);

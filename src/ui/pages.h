@@ -178,12 +178,6 @@ static void pageWheel() {
     text(d[g_strength], {r.left + 20, r.top + 58, r.right - 20, r.bottom}, 12.5f, 400, P.sub);
     r = box(kX, 202, kCW, 106);
     card(r);
-    swprintf_s(s, L"%d%%", g_settings.carry);
-    label(r, L"반대 신호가 올 때 가던 쪽으로 이어 가기", s);
-    slider(SL_CARRY, r.left + 20, r.top + 58, kCW - 40, 0, 100, 10, g_settings.carry);
-    ends(r, r.top + 76, L"방향을 바꿀 때 덜 밀림", L"튈 때 덜 멈칫함");
-    r = box(kX, 320, kCW, 106);
-    card(r);
     int pend = std::min((int)g_pending.size(), WheelLearner::kBatch);
     swprintf_s(s, T(L"%d / %d칸"), pend, WheelLearner::kBatch);
     label(r, g_learner.m.batches ? L"내 휠에 맞춰 배우는 중" : L"내 휠을 처음 배우는 중", s);
@@ -197,14 +191,19 @@ static void pageWheel() {
     const double avg[] = {1};
     WheelFilter f;
     f.rule = g_turnRule;
-    f.carry = g_settings.carry / 100.;
     auto go = [](double x) { return (int)std::lround(std::max(0., -x) * 100); };
-    swprintf_s(s,
-        T(L"지금까지 %s칸을 배웠습니다. 배운 기록은 바로 지웁니다.\n방향을 바꿀 때 반응: 첫 칸 %d%%, 둘째 칸 %d%%, 셋째 칸부터 100%%"),
-        num(g_learner.m.ticks), go(f.first(TurnRule::chance(g_turnRule.one, avg, 1))),
-        go(f.second(TurnRule::chance(g_turnRule.two, avg, 1))));
+    const int one = go(f.first(TurnRule::chance(g_turnRule.one, avg, 1))),
+              two = go(f.second(TurnRule::chance(g_turnRule.two, avg, 1)));
+    if (two == 100)
+        swprintf_s(s,
+            T(L"지금까지 %s칸을 배웠습니다. 배운 기록은 바로 지웁니다.\n방향을 바꿀 때 반응: 첫 칸 %d%%, 둘째 칸부터 100%%"),
+            num(g_learner.m.ticks), one);
+    else
+        swprintf_s(s,
+            T(L"지금까지 %s칸을 배웠습니다. 배운 기록은 바로 지웁니다.\n방향을 바꿀 때 반응: 첫 칸 %d%%, 둘째 칸 %d%%, 셋째 칸부터 100%%"),
+            num(g_learner.m.ticks), one, two);
     text(s, {r.left + 20, r.top + 62, r.right - 20, r.bottom}, 12.5f, 400, P.sub);
-    graphCard(box(kX, 438, kCW, 158));
+    graphCard(box(kX, 320, kCW, 276));
     limitTip();
 }
 
@@ -426,7 +425,7 @@ static void pageAbout() {
         {ID_DISCORD, L"\uE8F2", L"Discord", L"커뮤니티 참여하기", L"\uE8A7"},
         {ID_MAIL, L"\uE715", L"이메일", L"edenovagames@gmail.com", nullptr},
         {ID_CHANGES, L"\uE81C", L"업데이트 내역", L"버전별로 달라진 점", L"\uE76C"},
-        {ID_LICENSE, L"\uE8A5", L"오픈소스 라이선스", L"Microsoft STL (Apache 2.0)", L"\uE76C"}};
+        {ID_LICENSE, L"\uE8A5", L"오픈소스 라이선스", L"GPL 3.0 · Microsoft STL (Apache 2.0)", L"\uE76C"}};
     for (int i = 0; i < 5; ++i) {
         RF q = box(kX, r.top + H + i * R, kCW, R), in = {q.left + 8, q.top + 4, q.right - 8, q.bottom - 4};
         float h = anim(1000 + l[i].id, g_hot == l[i].id);

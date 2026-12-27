@@ -295,7 +295,7 @@ def tour():
 
 
 def demo():
-    start(Carry=10)
+    start()
     pos[2] = False
     rnd = random.Random(21)
     time.sleep(1)

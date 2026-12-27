@@ -215,7 +215,7 @@ int main() {
     blocked = 0;
     for (int i = 0; i < 40; ++i) blocked += !m.onMove(x += 8, i < 20 ? 5 : 260, 0);
     ok(blocked == 1 && m.spikes == 0, "진짜 빠른 이동은 첫 신호만 늦음");
-    // ---------- 휠 튐 보정 v6 ----------
+    // ---------- 휠 튐 보정 v7 ----------
     {
         auto out = [](const FilterAction& a, int s) { return (a.pass ? s : a.inject) * a.share; };
         auto play = [&](WheelFilter& f, std::vector<std::pair<double, int>> v) {
@@ -233,7 +233,6 @@ int main() {
             return o;
         };
         WheelFilter f;
-        f.carry = .1;
         auto o = play(f, {{900, -1}, {40, -1}, {40, -1}, {40, -1}, {250, 1}, {40, -1}, {40, -1}, {40, -1}, {40, -1},
                              {40, -1}, {40, -1}});
         double sum = 0;
@@ -242,17 +241,17 @@ int main() {
             sum += x;
             back |= x > 0;
         }
-        ok(!back && std::abs(sum + 11) < .3 && *std::min_element(o.begin(), o.end()) >= -1.2501,
-            "v6: 한 칸 튐은 거꾸로 나가지 않고, 모자란 만큼은 나눠서 돌려줌");
+        ok(!back && o[4] == 0 && std::abs(sum + 11) < .3 && *std::min_element(o.begin(), o.end()) >= -1.2501,
+            "v7: 한 칸 튐은 무시하고 가던 쪽으로 이어 가며, 모자란 만큼은 나눠서 돌려줌");
         f.reset();
         std::vector<std::pair<double, int>> v = {{900, -1}, {40, -1}, {40, -1}, {40, -1}};
         for (int i = 0; i < 12; ++i) v.push_back({i ? 40. : 250., 1});
         o = play(f, v);
         sum = 0;
         for (size_t i = 4; i < o.size(); ++i) sum += o[i];
-        ok(o[4] <= 0 && o[5] > .4 && o[6] == 1.25 && std::abs(sum - 12) < .3 &&
+        ok(o[4] == 0 && o[5] == 1 && o[6] == 1.25 && std::abs(sum - 12) < .3 &&
                 *std::max_element(o.begin(), o.end()) <= 1.2501,
-            "v6: 전환은 둘째 칸부터 따라가고, 끝까지 굴리면 간 거리가 같음");
+            "v7: 전환은 첫 칸에서 밀리지 않고 둘째 칸부터 한 칸씩 따라가며, 끝까지 굴리면 간 거리가 같음");
         // 멀쩡한 마우스로 배우면 첫 칸부터 그대로 따라가고, 심하게 튀는 마우스로 배우면 조심한다
         std::mt19937 g(5);
         std::uniform_real_distribution<double> q;
@@ -276,26 +275,29 @@ int main() {
         double pg = TurnRule::chance(rg.one, one, 1), pw = TurnRule::chance(rw.one, one, 1);
         printf("  첫 반대 칸의 전환 확률: 멀쩡한 마우스 %.2f, 튀는 마우스 %.2f\n", pg, pw);
         f.rule = rg;
-        ok(f.first(pg) < -.8, "v6: 멀쩡한 마우스로 배우면 첫 칸부터 따라감");
+        ok(f.first(pg) < -.8, "v7: 멀쩡한 마우스로 배우면 첫 칸부터 따라감");
         f.rule = rw;
-        ok(f.first(pw) >= 0, "v6: 튀는 마우스로 배우면 첫 칸에서 거꾸로 가지 않음");
+        ok(f.first(pw) == 0, "v7: 튀는 마우스로 배우면 첫 칸에서 거꾸로 가지 않음");
         // 아무 신호나 넣어도 값이 정상 범위이고, 한 칸에 나가는 양이 1.25칸을 넘지 않는다
-        bool fine = true;
-        for (int c = 0; c <= 10; ++c)
+        // 신호가 온 쪽의 반대로는 어떤 때도 밀지 않는다
+        bool fine = true, push = false;
+        for (int c = 0; c < 11; ++c)
             for (int st = 0; st < 3; ++st) {
                 WheelFilter z;
-                z.carry = c / 10.;
                 z.rule = (st ? worn : good).rule(st);
                 double t = 0;
                 for (int i = 0; i < 20000; ++i) {
                     t += q(g) < .1 ? 900 * q(g) + 100 : q(g) < .1 ? 3 * q(g) : 120 * q(g);
                     if (z.deadline() > 0 && z.deadline() <= t) z.onTimeout();
                     int s = q(g) < .5 ? 1 : -1;
-                    double x = std::abs(out(z.onTick(t, s), s));
+                    double x = out(z.onTick(t, s), s) * s;
+                    push |= x < 0;
+                    x = std::abs(x);
                     fine &= std::isfinite(x) && x <= 1.2501 && (x == 0 || x >= .05);
                 }
             }
-        ok(fine, "v6: 어떤 신호에도 한 칸에 1.25칸을 넘지 않음");
+        ok(fine, "v7: 어떤 신호에도 한 칸에 1.25칸을 넘지 않음");
+        ok(!push, "v7: 어떤 신호에도 가던 쪽으로 밀지 않음");
     }
     // v5 의 학습 결과를 이어받는다
     {

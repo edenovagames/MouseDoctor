@@ -100,7 +100,6 @@ static void applyLive() {
     g_click.rule = g_hookSettings.click;
     g_click.rule.on = g_hookSettings.click.on && g_enabled;
     g_gain.rule = g_hookSettings.scroll;
-    g_filter.carry = g_hookSettings.carry / 100.;
     g_ptr.rule = g_hookSettings.ptr;
     g_ptrOn = g_enabled && (g_hookSettings.ptr.still || g_hookSettings.ptr.spike);
 }

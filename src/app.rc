@@ -4,6 +4,7 @@
 1 ICON "app.ico"
 2 ICON "off.ico"
 10 RCDATA "licenses/microsoft-stl.txt"
+13 RCDATA "../LICENSE"
 11 RCDATA "../CHANGELOG.ko.md"
 12 RCDATA "../CHANGELOG.md"
 1 RT_MANIFEST "app.manifest"

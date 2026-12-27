@@ -2,7 +2,7 @@
 python run_hidden.py --timeout 170 -- python tests/setup_check.py <출력폴더>      이름 끝에 -Test4 가 붙은 자리만 쓰므로 실제 설치와 설정은 건드리지 않는다
 """
 
-import re, ctypes, os, shutil, subprocess, sys, time, winreg
+import re, ctypes, os, shutil, subprocess, sys, threading, time, winreg
 from ctypes import wintypes as W
 from PIL import Image
 
@@ -328,6 +328,25 @@ try:
         and (reg("Software\\" + NAME, "Lang"), reg(UN, "DisplayName")) == (9, "MouseDoctor Test"),
         reg(UN, "DisplayName"),
     )
+    # Windows 가 바로 가기를 잠깐 열어 둔 때에도 옛 이름이 남지 않는다 (0: 읽지도 못함, 1: 읽을 수만 있음)
+    k32 = ctypes.WinDLL("kernel32")
+    k32.CreateFileW.restype, k32.CloseHandle.argtypes = W.HANDLE, [W.HANDLE]
+    for share in (0, 1):
+        subprocess.run([setup, "--test", "--silent", "--lang=en"], timeout=30)
+        held = k32.CreateFileW(links("MouseDoctor Test")[1], 0x80000000, share, None, 3, 0, None)
+        free = threading.Timer(1, lambda: k32.CloseHandle(held))
+        free.start()
+        r = subprocess.run([setup, "--test", "--silent", "--lang=ko"], timeout=30)
+        free.join()
+        check(
+            "  바로 가기가 잠겨 있어도 옛 이름은 지움",
+            held not in (None, W.HANDLE(-1).value)
+            and r.returncode == 0
+            and there("마우스닥터 Test") == [True, True]
+            and there("MouseDoctor Test") == [False, False],
+            share,
+        )
+    subprocess.run([setup, "--test", "--silent", "--lang=en"], timeout=30)
     p, h = opened(setup, "--lang")
     name = lambda: (lambda b: (u.GetWindowTextW(h, b, 80), b.value)[1])(ctypes.create_unicode_buffer(80))
     check("  다시 열면 쓰던 언어로 보임", name() == "MouseDoctor Test Setup", name())

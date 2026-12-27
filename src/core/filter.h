@@ -1,8 +1,8 @@
-// 휠 튐 보정 v6 (Windows API 와 무관한 순수 로직)
-//  굴리던 중 반대 신호가 오면 튐인지 진짜 전환인지 첫 칸만으로는 알 수 없다. 그래서 둘 중 하나로 정하지 않고 전환일
-//  확률 p 를 어림해, 그만큼만 움직인다.
-//    움직일 양 x (+ 가던 쪽, - 새 방향) 은 튐일 때의 오차 care(1-x)^2 와 전환일 때의 오차 (1+x)^2 의 기댓값을 가장 작게
-//    하는 값이다. 확률이 확실해질수록 저절로 원래 신호와 같아진다: 멀쩡한 마우스에서는 첫 칸부터 거의 그대로 나간다.
+// 휠 튐 보정 v7 (Windows API 와 무관한 순수 로직)
+//  굴리던 중 반대 신호가 오면 튐인지 진짜 전환인지 첫 칸만으로는 알 수 없다. 그래서 첫 칸은 어느 쪽으로도 움직이지
+//  않고 무시한다. 튐이면 가던 스크롤이 그대로 이어지고, 진짜 전환이면 가던 쪽으로 밀리지 않는다. 둘째 칸이 오면
+//  대부분 진짜 전환이므로 새 방향으로 한 칸 그대로 움직인다.
+//    멀쩡한 마우스처럼 전환일 확률 p 가 아주 높으면 첫 칸부터 움직이고, 강도 '강'은 둘째 칸도 p 만큼만 움직인다(amount).
 //  반대로 3칸 이어지면 전환이 확실하다. 그동안 못 움직인 만큼은 다음 칸들에 kRepay 씩만 얹어 돌려준다. 한꺼번에
 //  내보내지 않으므로 순간 가속이 없다. 확률은 learner.h 가 사용 기록에서 배운다.
 #pragma once
@@ -103,8 +103,6 @@ public:
     static constexpr double kMost = 3;  // 돌려줄 양의 한도(칸)
 
     TurnRule rule;
-    // carry: 가던 쪽으로 이어 가는 정도 0 ~ 1. 전환 확률이 60%일 때 이만큼 이어 간다
-    double carry = .1;
     unsigned long long suppressed = 0;
 
     void reset() {
@@ -174,7 +172,7 @@ public:
         const double p = one ? rule.first(clue_) : rule.second(clue_), x = one ? first(p) : second(p);
         if (moves_ == 1) p_ = p;
         sent_ += x;
-        return {false, x > 0 ? dir_ : x < 0 ? s : 0, std::abs(x)};
+        return {false, x < 0 ? s : 0, std::abs(x)};
     }
 
     // 쉬었다가 반대로 시작한 뒤 원래 방향 신호가 없었다: 진짜 새 스크롤이다
@@ -185,26 +183,24 @@ public:
         return dir_;
     }
 
-    // 전환일 확률이 p 일 때 움직일 양. 너무 작은 움직임은 떨림으로 보이므로 내보내지 않는다
-    static double amount(double p, double care) {
-        const double a = care * (1 - p), x = (a - p) / (a + p);
-        return std::abs(x) < .08 ? 0 : x;
+    // 전환일 확률이 p 일 때 움직일 양(- 새 방향). 튐일 때의 오차 k(1-x)^2 와 전환일 때의 오차 (1+x)^2 의 기댓값을 가장
+    // 작게 하는 x 다. 가던 쪽(+)으로는 밀지 않고, 너무 작은 움직임은 떨림으로 보이므로 내보내지 않는다
+    static double amount(double p, double k) {
+        const double a = k * (1 - p), x = (a - p) / (a + p);
+        return x > -.08 ? 0 : x;
     }
 
-    // 첫 칸: 반반에 가까우니 조심한다. 정한 정도의 1.5배보다 더 밀지 않고, 새 방향으로는 아주 확실할 때만 움직인다
-    double first(double p) const {
-        const double k = rule.care * 1.5 * (1 + carry) / std::max(.02, 1 - carry), x = amount(p, k);
-        return x >= 0 ? std::min(1.5 * carry, x) : std::min(0., amount(p, 2 * k));
-    }
+    // 첫 칸: 반반에 가까우니 아주 확실할 때만 움직인다
+    double first(double p) const { return amount(p, 3 * rule.care); }
 
-    // 둘째 칸: 대부분 진짜 전환이므로 덜 조심한다
-    double second(double p) const { return std::min(1.5 * carry, amount(p, rule.care * (.8 + carry))); }
+    // 둘째 칸: 대부분 진짜 전환이므로 그대로 움직인다. 강도 '강'만 조심한다
+    double second(double p) const { return rule.care > 1 ? amount(p, .8 * rule.care) : -1; }
 
 private:
     int dir_ = 0, held_ = 0, moves_ = 0;
     int unsure_ = 0;  // 쉬었다 시작한 방향이 확인되기까지 남은 칸
     bool blip_ = false;
-    // sent_: 반대 신호가 이어지는 동안 가던 쪽으로 내보낸 합, p_: 첫 반대 칸의 전환 확률, owed_: 돌려줄 양
+    // sent_: 반대 신호가 이어지는 동안 내보낸 합(- 새 방향), p_: 첫 반대 칸의 전환 확률, owed_: 돌려줄 양
     double first_ = 0, last_ = -1e9, deadline_ = 0, sent_ = 0, p_ = 0, owed_ = 0;
     TurnClue clue_;
     Stroke stroke_;

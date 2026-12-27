@@ -93,9 +93,7 @@ static void refreshUi() {
 
 static void setSlider(int id, int v) {
     Settings& c = g_settings;
-    if (id == SL_CARRY)
-        c.carry = v;
-    else if (id == SL_SENS)
+    if (id == SL_SENS)
         c.scroll.sens = v / 100.;
     else if (id == SL_ACCEL)
         c.scroll.accel = v;
@@ -188,8 +186,8 @@ static void saveLog() {
     auto ev = recent(-1);
     double t0 = ev.empty() ? 0 : ev[0].t;
     fprintf(fp,
-        "# v6 strength=%d carry=%d first=%.2f second=%.2f start=%.0f learned=%llu fixed=%llu\nms,mouse,output\n",
-        g_strength.load(), g_settings.carry, g_turnRule.one[0], g_turnRule.two[0], g_turnRule.startWait,
+        "# v7 strength=%d first=%.2f second=%.2f start=%.0f learned=%llu fixed=%llu\nms,mouse,output\n",
+        g_strength.load(), g_turnRule.one[0], g_turnRule.two[0], g_turnRule.startWait,
         g_learner.m.ticks, g_fixed.load());
     for (auto& e : ev) fprintf(fp, "%.1f,%d,%d\n", e.t - t0, e.in, e.out);
     fprintf(fp, "# clicks ms=%.0f drag=%d sens=%.2f accel=%d still=%d spike=%d\ngap_ms,second_press_ms\n",

@@ -116,7 +116,8 @@ struct Raw {
     FilterAction onTick(double, int) { return {true, 0, 1}; }
 };
 
-static void set(WheelFilter& f, double carry) { f.carry = carry; }
+// 이어 가기 정도는 v5 에만 있다
+static void set(WheelFilter&, double) {}
 
 static void set(v5::WheelFilter& f, double carry) { f.carry = v5::CarryRule::of(carry); }
 

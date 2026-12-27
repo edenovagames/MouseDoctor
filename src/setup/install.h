@@ -72,19 +72,22 @@ static bool makeLink(const Str& file) {
 
 // 이 앱을 가리키는 바로 가기만 지운다
 static void dropLink(const Str& file) {
-    IShellLinkW* l = nullptr;
-    IPersistFile* p = nullptr;
-    wchar_t to[1024] = L"";
-    if (file.empty() || !isFile(file)) return;
-    bool ours = SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l))) &&
-                SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&p))) && SUCCEEDED(p->Load(file.c_str(), STGM_READ)) &&
-                SUCCEEDED(l->GetPath(to, 1024, nullptr, SLGP_RAWPATH)) &&
-                !lstrcmpiW(to, (g_dir + L"\\MouseDoctor.exe").c_str());
-    drop(p);
-    drop(l);
-    if (ours) {
-        DeleteFileW(file.c_str());
+    // 막 만든 바로 가기는 Windows 가 잠깐 열어 두기도 하므로 풀리기를 기다린다
+    for (int i = 0; i < 20 && !file.empty() && isFile(file); ++i) {
+        if (i) Sleep(100);
+        IShellLinkW* l = nullptr;
+        IPersistFile* p = nullptr;
+        wchar_t to[1024] = L"";
+        bool read = SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l))) &&
+                    SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&p))) && SUCCEEDED(p->Load(file.c_str(), STGM_READ)) &&
+                    SUCCEEDED(l->GetPath(to, 1024, nullptr, SLGP_RAWPATH));
+        drop(p);
+        drop(l);
+        if (!read) continue;
+        if (lstrcmpiW(to, (g_dir + L"\\MouseDoctor.exe").c_str())) return;
+        if (!DeleteFileW(file.c_str())) continue;
         SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, file.c_str(), nullptr);
+        return;
     }
 }
 

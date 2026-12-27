@@ -65,7 +65,7 @@ enum {
     // 언어 메뉴. ID_LANG0: 시스템, + 1 부터 kLangs 의 순서
     ID_LANG = 260, ID_LANG0,
     // 막대
-    SL_CARRY = 300, SL_SENS, SL_ACCEL, SL_CLICKMS, SL_STILLPX
+    SL_SENS = 300, SL_ACCEL, SL_CLICKMS, SL_STILLPX
 };
 // clang-format on
 
@@ -81,7 +81,6 @@ static std::atomic<unsigned long long> g_fixed{0}, g_total{0};
 
 // 클릭·스크롤·포인터 설정 (UI 스레드 소유, 훅 스레드에는 복사본을 보낸다)
 struct Settings {
-    int carry = 10;  // 휠 튐: 반대 신호가 왔을 때 가던 쪽으로 이어 가는 정도(%)
     ClickRule click;
     bool clickAuto = true;
     // clickMs: 직접 정한 값. 실제로 쓰는 값은 click.ms

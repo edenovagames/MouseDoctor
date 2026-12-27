@@ -63,15 +63,13 @@ int main(int c, char** v) {
         }
         j.m.print("보정 없음");
     }
-    for (double carry : {.1, .3}) {
-        printf("[이어 가기 %.0f%%]\n", carry * 100);
-        run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 보통", d, 1, carry, true);
-        run<WheelFilter, WheelLearner, RawTick>("v6 보통", d, 1, carry, true);
-        run<WheelFilter, WheelLearner, RawTick>("v6 학습 안 함", d, 1, carry, false);
-    }
-    run<WheelFilter, WheelLearner, RawTick>("v6 약", d, 0, .3, true);
-    run<WheelFilter, WheelLearner, RawTick>("v6 강", d, 2, .3, true);
-    run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 강", d, 2, .3, true);
+    // v5 는 이어 가기 10% 로 견준다
+    run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 보통", d, 1, .1, true);
+    run<v5::WheelFilter, v5::WheelLearner, v5::RawTick>("v5 강", d, 2, .1, true);
+    run<WheelFilter, WheelLearner, RawTick>("v7 보통", d, 1, 0, true);
+    run<WheelFilter, WheelLearner, RawTick>("v7 학습 안 함", d, 1, 0, false);
+    run<WheelFilter, WheelLearner, RawTick>("v7 약", d, 0, 0, true);
+    run<WheelFilter, WheelLearner, RawTick>("v7 강", d, 2, 0, true);
     WheelLearner l;
     for (int i = 0; i < WheelModel::kCap; ++i)
         l.m.put({{200, 40, 40, 300, i % 2 ? 30.f : 0.f, i % 3 ? 1 : -1}, i % 5 != 0});

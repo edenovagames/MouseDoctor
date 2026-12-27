@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-28)
+- Changing direction no longer pushes the page the old way first. The first reverse signal is ignored, and scrolling follows the new direction from the second notch.
+- The "Keep moving when a reverse signal arrives" setting is gone, because it caused that push.
+- The license window now also shows MouseDoctor's own license (GPL 3.0) and where to find the source code.
+- Installing again in another language no longer sometimes leaves the old shortcut behind.
+
 ## 1.1.0 (2026-12-27)
 - English is now supported. MouseDoctor follows your Windows language at first. You can change it in the settings or in the installer.
 

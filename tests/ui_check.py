@@ -313,17 +313,14 @@ try:
         check("강도 '강'", reg("Strength") == 2)
         click(h, 236 + 616 - 138, 129)
         check("강도 '보통'", reg("Strength") == 1)
-        mouse(h, 0x201, 300, 260)
-        [mouse(h, 0x200, x, 260) for x in (400, 500, 700, 900)]
-        mouse(h, 0x202, 900, 260)
-        time.sleep(0.1)
-        check("이어 가기를 끝까지 끌기", reg("Carry") == 100, reg("Carry"))
-        click(h, 256 + 9 + 558 * 0.1, 260)
-        check("눌러서 10%", reg("Carry") == 10, reg("Carry"))
-        click(h, 258, 260)
-        check("눌러서 0%", reg("Carry") == 0, reg("Carry"))
-        click(h, 256 + 9 + 558 * 0.1, 260)
         click(h, 100, Y[4])
+        mouse(h, 0x201, 300, 156)
+        [mouse(h, 0x200, x, 156) for x in (400, 500, 700, 900)]
+        mouse(h, 0x202, 900, 156)
+        time.sleep(0.1)
+        check("감도를 끝까지 끌기", reg("Sens") == 400, reg("Sens"))
+        click(h, 258, 156)
+        check("눌러서 감도 최소", reg("Sens") == 25, reg("Sens"))
         click(h, 830, 156)
         check("감도 최대", reg("Sens") == 400, reg("Sens"))
         click(h, 258, 274)
@@ -450,9 +447,6 @@ try:
         shot(h, "focus.png")
         key(h, 0x20)
         check("키보드로 강도 '약' 고르기", reg("Strength") == 0, reg("Strength"))
-        [key(h, 9) for _ in range(3)]
-        key(h, 0x27)
-        check("키보드로 이어 가기 옮기기", reg("Carry") == 20, reg("Carry"))
         cmd(h, 124)
         [key(h, 9) for _ in range(10)]
         key(h, 0x27)
@@ -553,7 +547,7 @@ try:
             "전문과 업데이트 내역이 실행 파일에 그대로 들어 있음",
             all(
                 open(os.path.join(root, *f), "rb").read() in blob
-                for f in (("src", "licenses", "microsoft-stl.txt"), ("CHANGELOG.md",), ("CHANGELOG.ko.md",))
+                for f in (("LICENSE",), ("src", "licenses", "microsoft-stl.txt"), ("CHANGELOG.md",), ("CHANGELOG.ko.md",))
             ),
         )
         for th, tn in ((2, "dark"), (1, "light")):
@@ -582,6 +576,11 @@ try:
         time.sleep(0.6)
         check("Page Down", at() == 337, at())
         shot(h, "license-mid.png")
+        for i in range(20):
+            key(h, 0x22)
+            time.sleep(0.5)
+            if i in (4, 16, 17, 18, 19):
+                shot(h, "license-%d.png" % i)
         key(h, 0x23)
         time.sleep(0.8)
         check("End 로 맨 끝까지", at() == most, at(), most)

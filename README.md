@@ -81,10 +81,10 @@ flowchart LR
     B -- Yes --> C[Passes at once]
     B -- No --> D{Does it keep<br>coming?}
     D -- No --> E[False signal<br>The page does not jump back]
-    D -- Yes --> F[Real change of direction<br>Follows from the 2nd notch,<br>fully from the 3rd]
+    D -- Yes --> F[Real change of direction<br>Follows from the 2nd notch]
 ```
 
-One reversed signal could be a fault, or you changing your mind. MouseDoctor does not just block it. It estimates how likely a real change is and moves by that much, and it gets better at this the more you scroll. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
+One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and follows the new direction as soon as a second one arrives. The more you scroll, the better it learns your wheel. If your wheel rarely jumps, even the first notch goes straight through. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
 
 ## Good to know
 
@@ -102,7 +102,7 @@ No. MouseDoctor has no network code. It keeps only the timing and direction of w
 
 - A button that sends no signal at all.
 - Very severe wheel faults may still show through. Try cleaning or repairing the wheel.
-- If you reverse direction mid-scroll, the first notch barely moves.
+- If you reverse direction mid-scroll, the first notch is ignored on a wheel that jumps.
 - Games that read the mouse directly (Raw Input) may not be affected.
 - It does not work while a window running as administrator is active. This is a Windows security rule.
 

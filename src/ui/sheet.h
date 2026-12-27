@@ -21,11 +21,9 @@ static const RF kSheet = {110, 42, 770, 578}, kSheetView = {134, 132, 746, 506};
 
 static float sheetMax() { return std::max(0.f, g_sheetAll - (kSheetView.bottom - kSheetView.top)); }
 
-static void loadSheet(int which) {
-    g_paras.clear();
-    g_sheetAt = g_sheetTo = g_sheetK = 0;
-    g_grab = -1;
-    HRSRC f = FindResourceW(g_inst, MAKEINTRESOURCEW(which == 1 ? 10 : kLangs[g_lang].changes), RT_RCDATA);
+// 리소스에 든 글을 문단으로 나누어 뒤에 붙인다
+static void addText(int which, int res) {
+    HRSRC f = FindResourceW(g_inst, MAKEINTRESOURCEW(res), RT_RCDATA);
     if (!f) return;
     const char* p = (const char*)LockResource(LoadResource(g_inst, f));
     int n = (int)SizeofResource(g_inst, f);
@@ -35,8 +33,10 @@ static void loadSheet(int which) {
     // 모아 둔 문단 하나. 원문의 줄바꿈과 들여쓰기만 화면에 맞게 바꾸고 글자는 그대로 둔다
     auto flush = [&] {
         if (cur.empty()) return;
-        float left = in >= 6 ? 18.f : 0;
-        size_t e = cur.size() > 2 && iswdigit(cur[0]) && cur[1] == L'.' ? cur.find(L'.', 2) : std::wstring::npos;
+        float left = in >= 4 ? 18.f : 0;
+        size_t d = 0;
+        while (d < cur.size() && iswdigit(cur[d])) ++d;
+        size_t e = d && d < cur.size() && cur[d] == L'.' ? cur.find(L'.', d + 1) : std::wstring::npos;
         if (e != std::wstring::npos) {
             g_paras.push_back({cur.substr(0, e + 1), 14, 600, 0, 22, 0, false, false, 0});
             cur = e + 2 < cur.size() ? cur.substr(e + 2) : L"";
@@ -64,9 +64,10 @@ static void loadSheet(int which) {
                 g_paras.push_back({l.substr(2), 13.5f, 400, 18, 8, 0, false, true, 0});
             else if (!l.empty() && l[0] != L'#')
                 g_paras.push_back({l, 13.5f, 400, 0, 6, 0, true, false, 0});
-        } else if (sp >= 20) {
+        } else if (sp >= 12) {
             flush();
-            g_paras.push_back({l, 14, 600, 0, g_paras.size() == 1 ? 18.f : 2.f, CENTER, false, false, 0});
+            bool next = !g_paras.empty() && g_paras.back().how == CENTER;
+            g_paras.push_back({l, 14, 600, 0, next ? 2.f : 22.f, CENTER, false, false, 0});
         } else if (l.empty())
             flush();
         else {
@@ -78,6 +79,22 @@ static void loadSheet(int which) {
         }
     }
     if (which == 1) flush();
+}
+
+static void loadSheet(int which) {
+    g_paras.clear();
+    g_sheetAt = g_sheetTo = g_sheetK = 0;
+    g_grab = -1;
+    if (which == 1) {
+        g_paras.push_back({L"마우스닥터", 17, 700, 0, 0, 0, false, false, 0});
+        for (auto s : {L"© 2026 Edenova Games. 누구나 쓰고, 고치고, 나눌 수 있습니다. 보증은 하지 않습니다.",
+                 L"앱 이름과 아이콘은 여기에 들어가지 않습니다.", L"소스 코드: github.com/EdenovaGames/MouseDoctor"})
+            g_paras.push_back({s, 13.5f, 400, 0, 6, 0, false, false, 0});
+        addText(1, 13);
+        g_paras.push_back({L"Microsoft C++ Standard Library", 17, 700, 0, 40, 0, false, false, 0});
+        addText(1, 10);
+    } else
+        addText(2, kLangs[g_lang].changes);
     if (!g_paras.empty()) g_paras[0].gap = 0;
 }
 
@@ -152,7 +169,7 @@ static void sheet() {
     const float w = v.right - v.left - 24;
     text(g_sheet == 1 ? L"오픈소스 라이선스" : L"업데이트 내역", {v.left, r.top + 20, v.right, r.bottom}, 22, 700,
         P.text);
-    text(g_sheet == 1 ? L"Microsoft C++ Standard Library" : L"마우스닥터에서 달라진 점입니다.",
+    text(g_sheet == 1 ? L"마우스닥터는 GPL 3.0으로 공개합니다." : L"마우스닥터에서 달라진 점입니다.",
         {v.left, r.top + 51, v.right, r.bottom}, 13, 400, P.sub);
     if (g_sheetK != g_scale) {
         g_sheetK = g_scale;
