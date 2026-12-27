@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 (2026-12-28)
+- The contact email is now support@edenovagames.com.
+
 ## 1.3.0 (2026-12-28)
 - False wheel signals are now told apart the way the open-source project WheelScrollFixer does it. Fewer jumps get through, most of all with the High strength.
 - The three strengths now differ clearly. Low changes direction much faster. High lets the fewest jumps through, but changes direction later.
