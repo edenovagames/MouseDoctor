@@ -515,6 +515,16 @@ try:
         time.sleep(0.3)
         shot(h, "reset-home.png")
         quit(p)
+        # 6-0. 저장된 테마가 없으면 시스템 테마
+        clean()
+        seedreg(GuideSeen=2)
+        p, h = start()
+        with winreg.OpenKey(HK, "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize") as k:
+            light = winreg.QueryValueEx(k, "AppsUseLightTheme")[0]
+        px = shot(h, None).getpixel((5, 5))
+        check("처음 테마는 Windows 를 따름", (sum(px) < 200) == (not light), px, light)
+        quit(p)
+        check("처음 테마는 시스템", reg("Theme") == 0, reg("Theme"))
         # 6-1. 글 읽는 창 (라이선스 전문, 업데이트 내역)
         clean()
         seedreg(Theme=2, GuideSeen=2)
