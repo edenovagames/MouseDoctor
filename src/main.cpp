@@ -14,11 +14,13 @@
 #include <wtsapi32.h>
 #include <atomic>
 #include <string>
+#include <utility>
 #include <vector>
-#include "core/filter.h"
+#include "core/wheels.h"
 #include "core/mouse.h"
 #include "app/state.h"
 #include "app/storage.h"
+#include "app/mice.h"
 #include "app/hook.h"
 #include "app/tray.h"
 #include "app/window.h"
@@ -57,6 +59,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     g_inst = inst;
     g_test = wcsstr(cmd, L"--test") != nullptr;
     g_liveRule = wcsstr(cmd, L"--live") != nullptr;
+    g_testMice = g_test && wcsstr(cmd, L"--mice") != nullptr;
     if (g_test)
         g_nameSuffix = wcsstr(cmd, L"--test2")   ? L"-Test2"
                        : wcsstr(cmd, L"--test3") ? L"-Test3"
@@ -119,6 +122,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     WaitForSingleObject(ready, 5000);
     HANDLE th2 = CreateThread(nullptr, 0, hookThread, ready, 0, nullptr);
     WaitForSingleObject(ready, 5000);
+    scanMice();
     if (tray)
         refreshUi();
     else

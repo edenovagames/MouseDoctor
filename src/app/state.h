@@ -5,6 +5,7 @@
 
 static const ULONG_PTR kTagOurs = 0x57484658;  // 우리가 내보낸 입력 표식 ("WHFX")
 static const ULONG_PTR kTagTestIn = 0x57485431;  // --test: 이 표식이 붙은 가상 입력만 처리
+static const ULONG_PTR kTagTestIn2 = 0x57485433;  // --test --mice: 둘째 마우스인 척하는 입력
 static const ULONG_PTR kTagTestOut = 0x57485432;  // --test: 보정 출력 표식
 static const wchar_t* kClass = L"MouseDoctorMain";
 #define kVersion L"" APP_VERSION
@@ -22,7 +23,9 @@ enum {
     WM_EMIT,
     WM_EMITBTN,
     WM_TESTBTN,
-    WM_TESTMOVE
+    WM_TESTMOVE,
+    WM_MICE,
+    WM_TESTFAULT
 };
 
 enum {
@@ -32,7 +35,8 @@ enum {
     TIMER_SAVE,
     TIMER_CLICK,
     TIMER_FX,
-    TIMER_COPIED
+    TIMER_COPIED,
+    TIMER_MICE
 };
 
 // 단추와 메뉴의 번호. 0 으로 끝나는 이름은 이어지는 여러 번호의 첫 번째다
@@ -78,6 +82,7 @@ enum {
 // clang-format on
 
 static bool g_test = false;
+static bool g_testMice = false;  // --test --mice: 마우스가 두 대인 것처럼
 static HINSTANCE g_inst;
 static int g_testDpi = 0;  // --test --dpi=144: 다른 화면 배율에서의 모습 검사
 static HWND g_wnd;
@@ -85,6 +90,26 @@ static std::atomic<HWND> g_hookWnd{nullptr};
 static std::atomic<bool> g_enabled{true}, g_hookOk{false};
 static std::atomic<int> g_strength{1};
 static std::atomic<unsigned long long> g_fixed{0}, g_total{0};
+
+// 휠마다 배운 값. 훅 스레드가 적고 UI 스레드가 저장한다
+struct WheelNote {
+    std::atomic<unsigned long long> key{0};
+    std::atomic<float> bounce{0}, turn{0}, twin{0};
+};
+
+static WheelNote g_notes[WheelBank::kMax];
+
+// 연결된 마우스와 저장해 둔 값. UI 스레드가 읽어 훅 스레드에 보낸다
+struct Mice {
+    static const int kMax = 16;
+    int n = 0;
+
+    struct {
+        HANDLE dev;
+        WheelBank::Key key;
+        WheelHealth health;
+    } m[kMax];
+};
 
 // 클릭·스크롤·포인터 설정 (UI 스레드 소유, 훅 스레드에는 복사본을 보낸다)
 struct Settings {

@@ -1,8 +1,11 @@
 // 클릭·스크롤·포인터 로직 검사와 무작위 시뮬레이션
 #include "../src/core/mouse.h"
 #include "../src/core/diagnose.h"
+#include "../src/core/wheels.h"
+#include "measure.h"
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <random>
 #include <string>
 static int bad = 0;
@@ -233,33 +236,161 @@ int main() {
         ok(play(1, {{900, -1}, {40, -1}, {250, 1}, {60, 1}, {40, 1}, {40, 1}}, &f) == "--.+++" && !f.suppressed,
             "휠: 진짜 전환은 둘째 칸부터 따라가고, 버린 첫 칸을 튐으로 세지 않음");
         ok(play(2, {{900, -1}, {40, -1}, {250, 1}, {60, 1}, {40, 1}, {40, 1}}) == "--..++", "휠: '강'은 셋째 칸부터");
-        ok(play(1, {{900, -1}, {60, 1}, {20, 1}, {15, 1}, {4, 1}, {900, 1}}) == "-...++",
-            "휠: 아주 빠르게 이어지면 두 칸을 더 기다림");
-        ok(play(1, {{900, -1}, {110, 1}, {20, 1}, {20, 1}}) == "-..+", "휠: 빠르게 이어지면 한 칸을 더 기다림");
+        ok(play(1, {{900, -1}, {60, 1}, {20, 1}, {15, 1}, {4, 1}, {900, 1}}) == "-.++++" &&
+                play(1, {{900, -1}, {110, 1}, {20, 1}, {20, 1}}) == "-.++",
+            "휠: 빠르게 되돌려도 둘째 칸부터 따라감");
+        ok(play(1, {{900, -1}, {40, -1}, {275, 1}, {3, 1}, {434, -1}, {40, -1}}, &f) == "--..--" && f.suppressed == 2,
+            "휠: 거의 동시에 온 두 칸은 한 번의 튐으로 봄");
+        ok(play(1, {{900, -1}, {40, -1}, {2, 1}, {2, -1}, {2, 1}, {2, -1}, {40, -1}}, &f) == "--....-" && f.suppressed == 4,
+            "휠: 접점 떨림은 되돌아온 칸까지 버려 이동량이 맞음");
         ok(play(1, {{900, -1}, {2, 1}, {2, 1}, {2, 1}, {2, 1}, {2, 1}, {2, -1}}, &f) == "-.....-" && f.suppressed == 5,
             "휠: 0.05초 안의 반전은 몇 번이 이어져도 버림");
         ok(play(0, {{900, -1}, {310, 1}}) == "-+" && play(1, {{900, -1}, {310, 1}}) == "-." &&
                 play(1, {{900, -1}, {810, 1}}) == "-+" && play(2, {{900, -1}, {810, 1}}) == "-+",
             "휠: 쉬었다 굴리면 첫 칸부터 그 방향('약' 0.3초, 나머지 0.8초)");
-        // 튐이 없는 한 방향 스크롤은 빠르기와 상관없이 한 칸도 버리지 않는다
+        // 정상 휠의 갖가지 굴림(초고속, 무한 휠, 고폴링 포함)에서 전환이 아닌 칸은 하나도 버리지 않고, 확인이 끝나면 전환도 모두 통과한다
+        int lost = 0, late[3] = {}, turns[3] = {};
+        for (int seed = 0; seed < 12; ++seed)
+            for (int st = 0; st < 3; ++st) {
+                World w(seed % 2, 9000 + seed, {});
+                w.hz = seed % 3 ? 1000 : 8000;
+                w.mix[SPIN] = true;
+                WheelFilter z;
+                z.rule = TurnRule::of(st);
+                int way = 0, n = 0;
+                double last = 0;
+                for (auto& k : w.make(20000)) {
+                    const bool turn = way && k.want != way && k.t - last < 800, pass = z.onTick(k.t, k.s, k.fresh);
+                    if (k.want != way) n = 0;
+                    way = k.want;
+                    last = k.t;
+                    if (k.t > w.t * .5) turns[st] += turn;
+                    // 전환하고 세 칸 안의 칸은 확인 중일 수 있다
+                    if (!pass && ++n > 3) ++lost;
+                    if (!pass && k.t > w.t * .5) ++late[st];
+                }
+            }
+        printf("  정상 휠을 배운 뒤 전환 1000번에 버린 칸: 약 %.1f 보통 %.1f 강 %.1f\n", 1000. * late[0] / turns[0],
+            1000. * late[1] / turns[1], 1000. * late[2] / turns[2]);
+        ok(!lost, "휠: 정상 휠에서 전환 첫머리 말고는 한 칸도 버리지 않음");
+        ok(late[0] < .02 * turns[0] && late[1] < .02 * turns[1], "휠: 정상 휠로 확인되면 전환도 첫 칸부터 통과");
+        // 어떤 신호 뒤에도 한쪽으로 굴리면 그쪽으로 움직인다
         std::mt19937 g(5);
         std::uniform_real_distribution<double> q;
-        bool all = true, stuck = false;
+        bool stuck = false;
         for (int st = 0; st < 3; ++st) {
             WheelFilter z;
             z.rule = TurnRule::of(st);
             double t = 0;
-            for (int i = 0; i < 20000; ++i) all &= z.onTick(t += q(g) < .1 ? 2000 * q(g) : 100 * q(g), -1);
-            // 어떤 신호 뒤에도 한쪽으로 0.2초 넘게 굴리면 그쪽으로 움직인다
-            for (int c = 0; c < 2000; ++c) {
-                for (int i = 0; i < 20; ++i) z.onTick(t += 150 * q(g), q(g) < .5 ? 1 : -1);
+            for (int c = 0; c < 3000; ++c) {
+                for (int i = 0; i < 20; ++i) z.onTick(t += (c % 3 ? 150 : 4) * q(g), q(g) < .5 ? 1 : -1);
                 bool moved = false;
-                for (int i = 0; i < 8; ++i) moved = z.onTick(t += 45, c % 2 ? 1 : -1);
+                for (int i = 0; i < 5; ++i) moved = z.onTick(t += 45, c % 2 ? 1 : -1);
                 stuck |= !moved;
             }
         }
-        ok(all, "휠: 튀지 않는 스크롤은 한 칸도 버리지 않음");
-        ok(!stuck, "휠: 어떤 신호 뒤에도 새 방향으로 굴리면 따라감");
+        ok(!stuck, "휠: 어떤 신호 뒤에도 새 방향으로 굴리면 다섯 칸 안에 따라감");
+    }
+    {
+        // 세 칸씩 위아래로 굴린다. odd 번째 손놀림마다 첫 칸이 튄다
+        auto use = [](WheelFilter& z, double& t, int strokes, int odd) {
+            for (int i = 0; i < strokes; ++i) {
+                const int d = i / 2 % 2 ? 1 : -1;
+                if (odd && i % odd == 1) z.onTick(t += 300, -d);
+                for (int k = 0; k < 3; ++k) z.onTick(t += k ? 30 : 300, d);
+            }
+        };
+        WheelFilter z;
+        double t = 0;
+        ok(z.health.share() == .4, "휠 학습: 처음에는 튀는 휠로 봄");
+        use(z, t, 200, 0);
+        const bool free = z.health.share() < .05;
+        z.onTick(t += 2000, 1);
+        ok(free && z.onTick(t += 200, -1) && z.onTick(t += 200, 1) && z.onTick(t += 200, -1),
+            "휠 학습: 튀지 않으면 한 칸씩 위아래로 굴려도 모두 통과");
+        for (int i = 0; i < 200; ++i) z.onTick(t += 200, i % 2 ? -1 : 1);
+        ok(z.health.share() < .05, "휠 학습: 한 칸씩 번갈아 굴린 것을 튐으로 배우지 않음");
+        use(z, t, 24, 2);
+        ok(z.health.share() > .05, "휠 학습: 튀기 시작하면 다시 확인함");
+        for (int i = 0; i < 300; ++i) z.onTick(t += i % 2 ? 2 : 40, i % 2 ? -1 : 1);
+        ok(z.health.bounce < 1e3 && z.health.turn < 1e3, "휠 학습: 값이 끝없이 커지지 않음");
+
+        // 천천히 굴리는데 한 칸씩 겹친다
+        WheelFilter w;
+        t = 0;
+        int out = 0, tail = 0;
+        for (int i = 0; i < 40; ++i) {
+            out += w.onTick(t += 200, 1);
+            const bool p = w.onTick(t += 3, 1);
+            tail += p && i >= 8;
+        }
+        ok(out == 40 && !tail && w.health.twins(), "휠: 같은 칸이 겹치는 휠이면 겹친 칸만 버림");
+        WheelFilter y;
+        t = 0;
+        int all = 0;
+        for (int i = 0; i < 400; ++i) all += y.onTick(t += i % 150 == 149 ? 3 : 60, 1);
+        ok(all == 400, "휠: 어쩌다 붙은 칸은 버리지 않음");
+        // 무한 휠은 차츰 빨라지고, PC 가 바쁘면 밀린 신호가 한꺼번에 온다
+        w.onTick(t = 1e6, 1);
+        bool spin = true;
+        for (double gap = 40; gap > 1.2; gap *= .7) spin &= w.onTick(t += gap, 1);
+        for (int i = 0; i < 300; ++i) spin &= w.onTick(t += 1.2, 1);
+        w.onTick(t += 60, 1);
+        for (int i = 0; i < 6; ++i) spin &= w.onTick(t += .1, 1);
+        ok(spin, "휠: 겹치는 휠이어도 무한 휠과 밀려서 온 신호는 버리지 않음");
+
+        WheelFilter m;
+        m.onTick(1000, 1);
+        ok(!m.onTick(1200, -1) && m.onTick(1400, -1, true), "휠: 보조키가 바뀐 뒤의 첫 칸은 바로 통과");
+        m.onTick(5000, 1);
+        ok(m.onTick(100, -1) && m.onTick(std::numeric_limits<double>::quiet_NaN(), 1), "휠: 시각이 이상하면 그대로 통과");
+        WheelHealth h;
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        h.restore(nan, 1, 1), h.restore(-1, 5, 0), h.restore(0, 0, 0), h.restore(1e9, 1, 0);
+        const bool kept = h.bounce == 4 && h.turn == 6 && h.twin == 0;
+        h.restore(1, 30, 2);
+        ok(kept && h.bounce == 1 && h.turn == 30 && h.twin == 2, "휠 학습: 저장한 값이 망가졌으면 처음 값을 씀");
+    }
+    // ---------- 마우스 여러 대 ----------
+    {
+        WheelBank b;
+        WheelHealth clean;
+        clean.restore(0, 40, 0);
+        b.rule(TurnRule::of(1));
+        b.add(11, {});
+        b.add(22, clean);
+        ok(b.find(11) >= 0 && b.find(22) >= 0, "여러 대: 자리가 겹치지 않음");
+        b.several = true;
+        b.select(11);
+        // 신호를 판단한 뒤 주인을 알려 준다
+        auto tick = [&](unsigned long long who, double t, int s) {
+            const int pass = b.onTick(t, s, false);
+            return pass + 2 * b.owner(who, t + .03, s);
+        };
+        ok(tick(11, 500, 1) == 1 && tick(11, 700, -1) == 0 && tick(11, 1000, 1) == 1,
+            "여러 대: 튀는 마우스의 첫 반대 칸은 버림");
+        ok(tick(22, 1200, -1) == 2 && b.slot[b.active()].key == 22,
+            "여러 대: 다른 마우스의 칸이었으면 되돌리고 바로 내보냄");
+        ok(tick(22, 1400, 1) == 1 && tick(22, 1500, -1) == 1, "여러 대: 멀쩡한 마우스는 첫 칸부터 통과");
+        const auto n = b.suppressed();
+        tick(11, 1550, -1);
+        tick(11, 1700, 1);
+        ok(b.suppressed() == n + 1, "여러 대: 앞 마우스의 상태가 그대로 남아 그 튐을 셈");
+        for (unsigned long long k = 100; k < 130; ++k) b.select(k);
+        ok(b.suppressed() == n + 1 && b.find(129) == b.active(), "여러 대: 오래된 것을 비워도 횟수는 그대로");
+        std::mt19937 g(3);
+        bool sane = true;
+        double t = 0;
+        for (int i = 0; i < 200000; ++i) {
+            const unsigned long long who = 1 + g() % 12;
+            const int s = g() % 2 ? 1 : -1;
+            b.onTick(t += g() % 300 * .7, s, g() % 50 == 0);
+            if (g() % 4) b.owner(who, t, s);
+            if (g() % 100 == 0) b.select(who);
+            const double x = b.slot[b.active()].f.health.share();
+            sane &= x >= 0 && x <= 1;
+        }
+        ok(sane, "여러 대: 무작위로 섞여도 상태가 망가지지 않음");
     }
     // ---------- 진단 ----------
     {

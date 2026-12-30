@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-30)
+- Better wheel jump fix: it learns the state of your wheel. A healthy wheel changes direction at once.
+- Also removes notches that were read twice.
+- Corrects each mouse separately.
+
 ## 1.3.1 (2026-12-28)
 - New contact email: support@edenovagames.com
 

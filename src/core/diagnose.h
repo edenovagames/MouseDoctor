@@ -60,6 +60,9 @@ struct WheelTest {
         if (v.empty()) return 0;
         f.onTick(v[0].t - 5000, want);
         for (auto& k : v) {
+            // 한 방향으로만 굴리는 동안에는 진짜 전환이 없어 비율을 배울 수 없다. 튀는 휠의 처음 값으로 견준다
+            f.health.bounce = WheelHealth().bounce;
+            f.health.turn = WheelHealth().turn;
             const bool out = f.onTick(k.t, k.s);
             n += out && k.s != want;
         }

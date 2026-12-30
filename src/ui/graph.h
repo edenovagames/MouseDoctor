@@ -159,7 +159,7 @@ static void graphCard(RF r) {
     card(r);
     text(L"마우스가 보낸 휠 신호", {r.left + 22, r.top + (low ? 11 : 14), r.right, r.bottom}, 12.5f, 400, P.sub);
     dot(r.right - 118, r.top + (low ? 21 : 24), 4, P.bad);
-    text(L"반대로 튄 신호", {r.right - 108, r.top + (low ? 11 : 14), r.right - 16, r.bottom}, 12.5f, 400, P.sub);
+    text(L"걸러 낸 신호", {r.right - 108, r.top + (low ? 11 : 14), r.right - 16, r.bottom}, 12.5f, 400, P.sub);
     g_graphCard = r;
     auto snap = [](float v) { return std::round(v * g_scale) / g_scale; };
     g_graph = {snap(r.left + 20), snap(r.top + (low ? 34 : 38)), snap(r.right - 20), snap(r.bottom - (low ? 12 : 18))};

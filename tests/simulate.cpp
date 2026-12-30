@@ -1,6 +1,7 @@
 // 대량 시뮬레이션: 휠 기록을 쉰 구간(0.8초) 단위 조각으로 나눠
 // 무작위로 이어 붙이고 간격을 흔들어 가상의 스크롤을 만든다.
 //   simulate.exe 기록파일 [반복 수]
+#include "filter_v131.h"
 #include "score.h"
 #include <atomic>
 #include <chrono>
@@ -107,7 +108,7 @@ static Score run(F& f, Gen g, long n) {
 
 static constexpr int W = 5;  // 마우스 상태 수
 static constexpr long T = 20000;
-static Score raw[W], got[W][3];
+static Score raw[W], got[W][6];
 
 int main(int c, char** v) {
     if (c < 2) return 1;
@@ -115,7 +116,7 @@ int main(int c, char** v) {
     const int reps = c > 2 ? atoi(v[2]) : 20;
     const double wear[W] = {0, .4, 1, 2, 4};
     const char* wn[W] = {"튐 없는 새 마우스", "튐이 가끔 (기록의 0.4배)", "기록할 때 수준", "튐 2배", "튐 4배"};
-    const char* name[] = {"약", "보통", "강"};
+    const char* name[] = {"1.3.1 약", "1.3.1 보통", "1.3.1 강", "새 약", "새 보통", "새 강"};
     std::mutex mu;
     std::atomic<int> job{0};
     auto t0 = std::chrono::steady_clock::now();
@@ -125,15 +126,18 @@ int main(int c, char** v) {
             const Gen test{all, std::mt19937(1000 + q / W), wear[w]};
             Raw r;
             const Score a = run(r, test, T);
-            Score x[3];
+            Score x[6];
             for (int st = 0; st < 3; ++st) {
+                v131::WheelFilter o;
+                o.rule = v131::TurnRule::of(st);
+                x[st] = run(o, test, T);
                 WheelFilter f;
                 f.rule = TurnRule::of(st);
-                x[st] = run(f, test, T);
+                x[3 + st] = run(f, test, T);
             }
             std::lock_guard<std::mutex> l(mu);
             raw[w].add(a);
-            for (int st = 0; st < 3; ++st) got[w][st].add(x[st]);
+            for (int i = 0; i < 6; ++i) got[w][i].add(x[i]);
         }
     };
     std::vector<std::thread> th;
@@ -143,7 +147,7 @@ int main(int c, char** v) {
         printf("\n[%s]\n", wn[w]);
         Score::head();
         raw[w].print("보정 없음");
-        for (int st = 0; st < 3; ++st) got[w][st].print(name[st]);
+        for (int i = 0; i < 6; ++i) got[w][i].print(name[i]);
     }
     printf("%.1f초\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
 }

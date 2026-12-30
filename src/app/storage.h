@@ -31,9 +31,11 @@ static void setDword(const wchar_t* n, DWORD v) {
 }
 
 static void savePlace();
+static void saveWheels();
 
 static void saveAll() {
     savePlace();
+    saveWheels();
     setDword(L"Enabled", g_enabled);
     setDword(L"Strength", g_strength);
     setDword(L"Theme", (DWORD)g_theme);

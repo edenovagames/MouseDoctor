@@ -1,10 +1,14 @@
 // 마우스 신호를 받는 훅 스레드와 바꾼 신호를 내보내는 스레드 (main.cpp 에 포함되는 파일)
 #pragma once
 // ---------- 훅 스레드 ----------
-static WheelFilter g_filter;
+static WheelBank g_wheels;
 static HHOOK g_hook;
 static double g_lastWheel = -1e9;
 static bool g_wasOn = true;
+// 판단하다 난 오류. kFaults 번이면 더 판단하지 않고 모든 신호를 그대로 보낸다
+static const int kFaults = 3;
+static std::atomic<int> g_faults{0};
+static int g_testFault = 0;
 
 static void send(INPUT& in) {
     in.type = INPUT_MOUSE;
@@ -51,29 +55,88 @@ static DWORD WINAPI emitThread(void* ready) {
     return 0;
 }
 
-static void wheelLater(int delta) {
-    if (delta) PostThreadMessageW(g_emitTid, WM_EMIT, (WPARAM)(INT_PTR)delta, 0);
+// false = 맡기지 못했다. 부른 쪽은 받은 신호를 그대로 보낸다
+static bool wheelLater(int delta) {
+    return !delta || PostThreadMessageW(g_emitTid, WM_EMIT, (WPARAM)(INT_PTR)delta, 0);
 }
 
-static void buttonLater(int b, bool down) { PostThreadMessageW(g_emitTid, WM_EMITBTN, (WPARAM)b, down); }
+static bool buttonLater(int b, bool down) { return PostThreadMessageW(g_emitTid, WM_EMITBTN, (WPARAM)b, down) != 0; }
 
+// 바로잡은 횟수와 이 휠에서 배운 값을 UI 스레드에 알린다
 static void publish() {
     static unsigned long long last = 0;
-    g_fixed += g_filter.suppressed - last;
-    last = g_filter.suppressed;
+    const unsigned long long n = g_wheels.suppressed();
+    if (n != last) g_fixed += n - last;
+    last = n;
+    const int i = g_wheels.active();
+    const WheelBank::Slot& w = g_wheels.slot[i];
+    const auto lax = std::memory_order_relaxed;
+    g_notes[i].key.store(w.key, lax);
+    g_notes[i].bounce.store((float)w.f.health.bounce, lax);
+    g_notes[i].turn.store((float)w.f.health.turn, lax);
+    g_notes[i].twin.store((float)w.f.health.twin, lax);
 }
 
 static ScrollGain g_gain;
 
+static int g_notches = 1;  // 방금 판단한 신호의 칸 수
+
 // 휠 신호 하나를 판단한다. true = 그대로 통과
-static bool processWheel(int s, int notches) {
-    double t = nowMs();
-    const bool pass = g_filter.onTick(t, s);
+static bool processWheel(double t, int s, int notches, bool fresh) {
+    const bool pass = g_wheels.onTick(t, s, fresh);
+    g_notches = notches;
     record(t, s, pass ? s * notches : 0);
     publish();
-    if (pass && g_gain.idle()) return true;
-    if (pass) wheelLater(g_gain.delta(t, s, notches));
-    return false;
+    if (!pass) return false;
+    return g_gain.idle() || !wheelLater(g_gain.delta(t, s, notches));
+}
+
+// 보조키를 누르거나 뗀 뒤의 첫 칸인지. 스크롤하다 확대로 넘어가는 것처럼 새 조작이므로 앞의 방향과 견주지 않는다
+static bool newKeys() {
+    static int last = 0;
+    int now = 0;
+    for (int k : {VK_CONTROL, VK_SHIFT, VK_MENU}) now = now << 1 | (GetAsyncKeyState(k) < 0);
+    return std::exchange(last, now) != now;
+}
+
+// ---------- 어느 마우스인지 (둘 이상일 때만 Raw Input 을 받는다) ----------
+static Mice g_mice;
+
+static void setMice(const Mice& m) {
+    g_mice = m;
+    bool several = false;
+    for (int i = 0; i < m.n; ++i) {
+        g_wheels.add(m.m[i].key, m.m[i].health);
+        several |= m.m[i].key != m.m[0].key;
+    }
+    if (!several && m.n) g_wheels.select(m.m[0].key);
+    if (several == g_wheels.several) return;
+    RAWINPUTDEVICE r = {1, 2, (DWORD)(several ? RIDEV_INPUTSINK : RIDEV_REMOVE), several ? g_hookWnd.load() : nullptr};
+    g_wheels.several = RegisterRawInputDevices(&r, 1, sizeof r) && several;
+}
+
+static void rawInput(HRAWINPUT h) {
+    RAWINPUT r;
+    UINT cb = sizeof r;
+    if (GetRawInputData(h, RID_INPUT, &r, &cb, sizeof(RAWINPUTHEADER)) == (UINT)-1 ||
+        r.header.dwType != RIM_TYPEMOUSE)
+        return;
+    const RAWMOUSE& m = r.data.mouse;
+    const HANDLE dev = g_test ? (HANDLE)(ULONG_PTR)m.ulExtraInformation : r.header.hDevice;
+    int i = 0;
+    while (i < g_mice.n && g_mice.m[i].dev != dev) ++i;
+    if (i == g_mice.n) return;
+    const WheelBank::Key key = g_mice.m[i].key;
+    const int delta = m.usButtonFlags & RI_MOUSE_WHEEL ? (short)m.usButtonData : 0;
+    if (!delta || !g_enabled || delta % WHEEL_DELTA) return g_wheels.select(key);
+    const double t = nowMs();
+    const int s = delta > 0 ? 1 : -1;
+    // 다른 마우스의 칸인 줄 모르고 버렸다
+    if (g_wheels.owner(key, t, s)) {
+        g_ring[(g_head - 1) % kRing].out = s * g_notches;
+        wheelLater(g_gain.idle() ? delta : g_gain.delta(t, s, g_notches));
+    }
+    publish();
 }
 
 // ---------- 클릭과 포인터 (훅 스레드) ----------
@@ -85,7 +148,7 @@ static bool g_ptrOn = false;
 static int g_pressedRole[BTN_COUNT] = {0, 1, 2, 3, 4};
 
 static void applyLive() {
-    g_filter.rule = TurnRule::of(g_strength);
+    g_wheels.rule(TurnRule::of(g_strength));
     g_click.rule = g_hookSettings.click;
     g_click.rule.on = g_hookSettings.click.on && g_enabled;
     g_gain.rule = g_hookSettings.scroll;
@@ -93,9 +156,7 @@ static void applyLive() {
     g_ptrOn = g_enabled && (g_hookSettings.ptr.still || g_hookSettings.ptr.spike);
 }
 
-static void sendRole(int b, bool down) {
-    if (g_pressedRole[b] >= 0) buttonLater(g_pressedRole[b], down);
-}
+static bool sendRole(int b, bool down) { return g_pressedRole[b] < 0 || buttonLater(g_pressedRole[b], down); }
 
 static void armClick() {
     double d = g_click.deadline();
@@ -122,11 +183,11 @@ static bool processButton(int b, bool down) {
         if (r)
             g_pressedRole[b] = !g_hookSettings.map[b] ? b : g_hookSettings.map[b] == 6 ? -1 : g_hookSettings.map[b] - 1;
         pass = r == ClickFilter::Pass && g_pressedRole[b] == b;
-        if (r && !pass) sendRole(b, true);
+        if (r && !pass) pass = !sendRole(b, true);
     } else {
         bool r = g_click.onUp(b, t);
         pass = r && g_pressedRole[b] == b;
-        if (r && !pass) sendRole(b, false);
+        if (r && !pass) pass = !sendRole(b, false);
         if (g_click.fresh) {
             g_click.fresh = false;
             unsigned h = g_sampleHead,
@@ -158,26 +219,28 @@ static bool processMove(POINT to) {
     return pass;
 }
 
-static LRESULT CALLBACK hookProc(int code, WPARAM wp, LPARAM lp) {
-    if (code != HC_ACTION || (wp == WM_MOUSEMOVE && !g_ptrOn && !g_watch)) return CallNextHookEx(nullptr, code, wp, lp);
-    auto* m = (MSLLHOOKSTRUCT*)lp;
+// 마우스 신호 하나를 판단한다. true = 그대로 통과
+static bool judge(WPARAM wp, const MSLLHOOKSTRUCT& m) {
     // 터치·펜이 만든 마우스 신호
-    bool injected = (m->flags & LLMHF_INJECTED) != 0, touch = (m->dwExtraInfo & 0xFFFFFF00) == 0xFF515700;
+    bool injected = (m.flags & LLMHF_INJECTED) != 0, touch = (m.dwExtraInfo & 0xFFFFFF00) == 0xFF515700;
     // 다른 프로그램이 만든 입력은 건드리지 않는다
-    bool ours = g_test ? injected && m->dwExtraInfo == kTagTestIn : !injected && !touch;
-    if (!ours) return CallNextHookEx(nullptr, code, wp, lp);
+    bool ours = g_test ? injected && (m.dwExtraInfo == kTagTestIn || m.dwExtraInfo == kTagTestIn2) : !injected && !touch;
+    if (!ours) return true;
     bool on = g_enabled;
     if (on != g_wasOn) {
-        g_filter.reset();
+        g_wheels.reset();
         g_wasOn = on;
         applyLive();
     }
 
-    if (wp == WM_MOUSEMOVE)
-        return (!g_ptrOn && !g_watch) || processMove(m->pt) ? CallNextHookEx(nullptr, code, wp, lp) : 1;
+    if (wp == WM_MOUSEMOVE) return processMove(m.pt);
     if (wp == WM_MOUSEWHEEL) {
-        int delta = (short)HIWORD(m->mouseData);
-        if (!delta) return CallNextHookEx(nullptr, code, wp, lp);
+        if (g_testFault > 0) {
+            --g_testFault;
+            RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+        }
+        int delta = (short)HIWORD(m.mouseData);
+        if (!delta) return true;
         double t = nowMs();
         g_lastWheel = t;
         ++g_total;
@@ -185,16 +248,14 @@ static LRESULT CALLBACK hookProc(int code, WPARAM wp, LPARAM lp) {
         const bool fine = std::abs(delta) % WHEEL_DELTA != 0;  // 120 단위가 아닌 정밀 휠/터치패드
         if (!on || fine) {
             record(t, s, s, fine);
-            if (fine || g_gain.idle()) return CallNextHookEx(nullptr, code, wp, lp);
             // 보정을 꺼도 스크롤 속도는 그대로 적용한다
-            wheelLater(g_gain.delta(t, s, notches));
-            return 1;
+            return fine || g_gain.idle() || !wheelLater(g_gain.delta(t, s, notches));
         }
         // 한 번에 여러 칸이 와도 방향 증거로는 한 번만 센다
-        return processWheel(s, notches) ? CallNextHookEx(nullptr, code, wp, lp) : 1;
+        return processWheel(t, s, notches, newKeys());
     }
     int b = -1;
-    bool x2 = HIWORD(m->mouseData) == XBUTTON2,
+    bool x2 = HIWORD(m.mouseData) == XBUTTON2,
          down = wp == WM_LBUTTONDOWN || wp == WM_RBUTTONDOWN || wp == WM_MBUTTONDOWN || wp == WM_XBUTTONDOWN;
     if (wp == WM_LBUTTONDOWN || wp == WM_LBUTTONUP)
         b = BTN_L;
@@ -204,7 +265,20 @@ static LRESULT CALLBACK hookProc(int code, WPARAM wp, LPARAM lp) {
         b = BTN_M;
     else if (wp == WM_XBUTTONDOWN || wp == WM_XBUTTONUP)
         b = x2 ? BTN_X2 : BTN_X1;
-    return b < 0 || processButton(b, down) ? CallNextHookEx(nullptr, code, wp, lp) : 1;
+    return b < 0 || processButton(b, down);
+}
+
+// 판단하다 무슨 일이 나도 마우스는 멈추지 않아야 한다. 오류가 나면 받은 신호를 그대로 보낸다
+static LRESULT CALLBACK hookProc(int code, WPARAM wp, LPARAM lp) {
+    if (code == HC_ACTION && (wp != WM_MOUSEMOVE || g_ptrOn || g_watch) && g_faults < kFaults) {
+        __try {
+            if (!judge(wp, *(MSLLHOOKSTRUCT*)lp)) return 1;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ++g_faults;
+            g_wheels.reset();
+        }
+    }
+    return CallNextHookEx(nullptr, code, wp, lp);
 }
 
 static void rehook() {
@@ -213,7 +287,7 @@ static void rehook() {
         if (g_hook) UnhookWindowsHookEx(g_hook);
         g_hook = h;
     }
-    bool ok = h != nullptr;
+    bool ok = h && g_faults < kFaults;
     if (g_hookOk.exchange(ok) != ok) PostMessageW(g_wnd, WM_HOOKSTATE, 0, 0);
 }
 
@@ -234,9 +308,19 @@ static LRESULT CALLBACK hookWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         applyLive();
         return 0;
     }
-    // 화면 검사용
+    case WM_MICE: {
+        auto* m = (Mice*)lp;
+        setMice(*m);
+        delete m;
+        return 0;
+    }
+    case WM_INPUT: rawInput((HRAWINPUT)lp); break;
+    // 검사용
+    case WM_TESTFAULT:
+        if (g_test) g_testFault = (int)wp;
+        return 0;
     case WM_TESTTICK:
-        if (g_test) processWheel(wp ? 1 : -1, 1);
+        if (g_test) processWheel(nowMs(), wp ? 1 : -1, 1, false);
         return 0;
     case WM_TESTBTN:
         if (g_test) logBtn(nowMs(), (int)wp % BTN_COUNT, lp != 0);

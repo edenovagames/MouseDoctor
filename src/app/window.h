@@ -478,7 +478,10 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             InvalidateRect(w, nullptr, FALSE);
         } else if (wp == TIMER_TRAY)
             trayUpdate();
-        else if (wp == TIMER_SAVE) {
+        else if (wp == TIMER_MICE) {
+            KillTimer(w, TIMER_MICE);
+            scanMice();
+        } else if (wp == TIMER_SAVE) {
             static int n;
             fitClicks();
             if (++n % 10 == 0) saveAll();
@@ -521,6 +524,8 @@ static LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             trayBalloon(L"트레이에서 계속 마우스를 보정하고 있습니다.");
         }
         return 0;
+    // 마우스를 꽂거나 뺐을 수 있다. 신호가 여러 번 이어서 오므로 잠잠해진 뒤 한 번만 본다
+    case WM_DEVICECHANGE: SetTimer(w, TIMER_MICE, 700, nullptr); return TRUE;
     case WM_POWERBROADCAST:
         if (wp == PBT_APMRESUMEAUTOMATIC) PostMessageW(g_hookWnd, WM_REHOOK, 0, 0);
         return TRUE;

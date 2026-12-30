@@ -31,6 +31,7 @@ MouseDoctor fixes them in software, for free.
 | What happens | What fixes it | At first |
 |:--|:--|:-:|
 | 🔃 You scroll down and the page **jumps up** | **Wheel jump fix** filters out the false signals, in three strengths | On |
+| ⏩ One notch **scrolls twice** | The same **Wheel jump fix** drops notches that were read twice | On |
 | 🖱️ One click **counts as two** | **Double-click fix**, with an automatic or manual limit (0.006–0.120 s) | On |
 | ✋ Dragged items **drop midway** | **Dropped drag fix** bridges short breaks | Off |
 | 🎯 The pointer **shakes or leaps** | **Pointer shake fix** | Off |
@@ -43,17 +44,19 @@ MouseDoctor fixes them in software, for free.
 <img src="docs/images/wheel.en.gif" width="800" alt="Live graph in the app: false wheel signals in red, corrected scrolling in green">
 </div>
 
-**Red** marks the false signals your mouse sends. **Green** is the scrolling you actually get. Both are drawn live while you scroll.
+**Red** marks the signals MouseDoctor filtered out. **Green** is the scrolling you actually get. Both are drawn live while you scroll.
 
 There are three strengths. Start with **Normal**, and switch to **High** if the wheel still jumps.
 
 | Strength | Jumps stopped | Change of direction | Good for |
 |:--|:-:|:-:|:--|
-| Low | about 50% | 0.08 s | A wheel that jumps now and then, if you change direction a lot |
-| **Normal** (at first) | about 80% | 0.15 s | Most jumping wheels |
-| High | about 95% | 0.25 s | A badly worn wheel that jumps often |
+| Low | about 50% | 0.09 s | A wheel that jumps now and then, if you change direction a lot |
+| **Normal** (at first) | about 80% | 0.17 s | Most jumping wheels |
+| High | about 90% | 0.28 s | A badly worn wheel that jumps often |
 
-<sub>Measured on 2,760 notches from one worn wheel. Your mouse may differ.</sub>
+<sub>Measured on 5,602 notches from one worn wheel. Your mouse may differ.</sub>
+
+**It learns your wheel.** At first MouseDoctor treats the wheel as a jumping one. After about 40 changes of direction, a healthy wheel usually turns from the first notch. If you use several mice, each one is learned and corrected on its own.
 
 ## Not sure what's wrong? Run the diagnosis
 
@@ -94,7 +97,7 @@ flowchart LR
     D -- Yes --> F[Real change of direction<br>Follows the new way]
 ```
 
-One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and usually follows the new direction from the second one. During fast scrolling it checks a little longer. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
+One reversed signal could be a fault, or you changing your mind. MouseDoctor ignores it, so the page neither jumps back nor drifts the old way, and usually follows the new direction from the second one. Once a wheel proves healthy, it usually follows from the first one. The method and measurements are in [docs/ALGORITHM.md](docs/ALGORITHM.md) (Korean).
 
 ## Good to know
 
@@ -102,7 +105,7 @@ One reversed signal could be a fault, or you changing your mind. MouseDoctor ign
 <summary><b>Is my data sent anywhere?</b></summary>
 <br>
 
-No. MouseDoctor has no network code. It keeps your settings, the fix counts and the timing of recent quick clicks, on your PC. Wheel movements are not stored, unless you save a diagnostic log yourself. The website and Discord links open in your browser.
+No. MouseDoctor has no network code. It keeps your settings, the fix counts, the state of each wheel and the timing of recent quick clicks, on your PC. Wheel movements are not stored, unless you save a diagnostic log yourself. The website and Discord links open in your browser.
 
 </details>
 
@@ -112,7 +115,8 @@ No. MouseDoctor has no network code. It keeps your settings, the fix counts and 
 
 - A button that sends no signal at all.
 - Very severe wheel faults may still show through. Set the strength to High, or clean the wheel.
-- If you reverse direction mid-scroll, the first notch is ignored. After a short pause, the first notch counts.
+- On a jumping wheel, if you reverse direction mid-scroll, the first notch is ignored. After a short pause, the first notch counts.
+- Notches read twice during fast scrolling look just like real ones, so they stay.
 - Games that read the mouse directly (Raw Input) may not be affected.
 - It does not work while a window running as administrator is active. This is a Windows security rule.
 

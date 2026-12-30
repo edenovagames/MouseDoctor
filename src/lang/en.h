@@ -103,7 +103,7 @@ static const Word kEnglish[] = {
     {L"휠을 굴리면 방향이 여기에 나타납니다", L"Scroll to see the direction here"},
     {L"보정한 스크롤", L"Corrected scrolling"},
     {L"마우스가 보낸 휠 신호", L"Wheel signals from the mouse"},
-    {L"반대로 튄 신호", L"False signals"},
+    {L"걸러 낸 신호", L"False signals"},
 
     // 스크롤 속도
     {L"한 칸에 움직이는 양과 빠르게 굴릴 때의 가속을 조절합니다.",
